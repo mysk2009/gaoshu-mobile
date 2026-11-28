@@ -190,3 +190,79 @@ export async function setMeta(key, value) {
   await transactionAsPromise(transaction)
   return value
 }
+
+export async function applyCloudChanges(changes, cloudSeq) {
+  if (!Array.isArray(changes)) {
+    throw new TypeError('applyCloudChanges 需要改动数组')
+  }
+
+  const nextSeq = Number(cloudSeq)
+  if (!Number.isSafeInteger(nextSeq) || nextSeq < 0) {
+    throw new TypeError('cloudSeq 必须是非负整数')
+  }
+
+  const db = await openDb()
+  const transaction = db.transaction(
+    ['questions', 'meta'],
+    'readwrite',
+  )
+  const questionsStore = transaction.objectStore('questions')
+  const metaStore = transaction.objectStore('meta')
+  const counts = { added: 0, updated: 0, removed: 0 }
+  let beforeCount = 0
+
+  try {
+    beforeCount = await requestAsPromise(questionsStore.count())
+
+    for (const change of changes) {
+      const id = String(change?.id || '').trim()
+      if (!id) throw new TypeError('云端改动缺少题目 ID')
+
+      if (change.action === 'remove') {
+        const existing = await requestAsPromise(questionsStore.get(id))
+        if (existing) {
+          questionsStore.delete(id)
+          counts.removed += 1
+        }
+        continue
+      }
+
+      if (change.action !== 'add' && change.action !== 'update') {
+        throw new TypeError(`不支持的云端改动类型：${change.action}`)
+      }
+
+      const question = change.question
+      if (!question || question.id !== id) {
+        throw new TypeError(`题目 ${id} 的本地字段不完整`)
+      }
+
+      const existing = await requestAsPromise(questionsStore.get(id))
+      questionsStore.put(question)
+      if (existing) {
+        counts.updated += 1
+      } else {
+        counts.added += 1
+      }
+    }
+
+    const afterCount = await requestAsPromise(questionsStore.count())
+    metaStore.put({ key: 'cloudSeq', value: nextSeq })
+    await transactionAsPromise(transaction)
+
+    return {
+      ...counts,
+      beforeCount,
+      afterCount,
+      cloudSeq: nextSeq,
+    }
+  } catch (error) {
+    try {
+      transaction.abort()
+    } catch {
+      // The transaction may already have aborted after a native IndexedDB error.
+    }
+    throw new Error(
+      `同步写库失败，已回滚：${error?.message || '未知数据库错误'}`,
+    )
+  }
+}
