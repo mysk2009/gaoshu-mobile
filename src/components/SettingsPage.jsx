@@ -7,14 +7,25 @@ import {
   readLlmConfig,
   saveLlmConfig,
 } from '../lib/llm'
+import {
+  readCloudSyncConfig,
+  saveCloudSyncConfig,
+  syncCloudQuestions,
+} from '../lib/sync'
 
 export default function SettingsPage({
   onBack,
   backLabel = '返回题库',
   notice: incomingNotice = '',
+  onQuestionsChanged,
 }) {
   const [config, setConfig] = useState(readLlmConfig)
   const [notice, setNotice] = useState('')
+  const [cloudConfig, setCloudConfig] = useState(readCloudSyncConfig)
+  const [syncing, setSyncing] = useState(false)
+  const [syncProgress, setSyncProgress] = useState(null)
+  const [syncResult, setSyncResult] = useState(null)
+  const [syncError, setSyncError] = useState('')
 
   function update(field, value) {
     setConfig((current) => ({ ...current, [field]: value }))
@@ -38,6 +49,44 @@ export default function SettingsPage({
     setNotice('已清除本机模型配置')
   }
 
+  function updateCloud(field, value) {
+    setCloudConfig((current) => ({ ...current, [field]: value }))
+    setSyncProgress(null)
+    setSyncResult(null)
+    setSyncError('')
+  }
+
+  async function syncCloud(event) {
+    event.preventDefault()
+    if (syncing) return
+
+    setSyncing(true)
+    setSyncError('')
+    setSyncResult(null)
+    setSyncProgress({ phase: 'checking', message: '正在准备同步…' })
+
+    try {
+      const savedConfig = saveCloudSyncConfig(cloudConfig)
+      setCloudConfig(savedConfig)
+      const result = await syncCloudQuestions({
+        config: savedConfig,
+        onProgress: setSyncProgress,
+      })
+
+      if (result.status === 'synced') {
+        await onQuestionsChanged?.()
+      }
+      setSyncResult(result)
+    } catch (error) {
+      setSyncProgress(null)
+      setSyncError(
+        error?.message || '同步失败，请检查网络和班级码后重试',
+      )
+    } finally {
+      setSyncing(false)
+    }
+  }
+
   return (
     <main className="page settings-page">
       <SiteNav active="settings" />
@@ -50,9 +99,9 @@ export default function SettingsPage({
       </nav>
 
       <header className="profile-hero compact-hero">
-        <span className="eyebrow">LOCAL MODEL SETTINGS</span>
-        <h1>AI 讲解设置</h1>
-        <p>密钥只保存在本机浏览器，并且只允许发送到 DeepSeek 官方域名。</p>
+        <span className="eyebrow">LOCAL + CLOUD SETTINGS</span>
+        <h1>设置</h1>
+        <p>管理云端题库增量同步，以及只保存在本机的 AI 讲解配置。</p>
       </header>
 
       {incomingNotice === 'missing-key' && (
@@ -60,6 +109,108 @@ export default function SettingsPage({
           还没填模型密钥
         </p>
       )}
+
+      <section className="cloud-sync-section" aria-labelledby="cloud-sync-title">
+        <div className="cloud-sync-heading">
+          <div>
+            <span className="eyebrow">CLOUD INCREMENTAL SYNC</span>
+            <h2 id="cloud-sync-title">云端同步</h2>
+          </div>
+          {syncing && <span className="cloud-sync-badge">同步中</span>}
+        </div>
+
+        <form className="settings-card cloud-sync-card" onSubmit={syncCloud}>
+          <label htmlFor="cloud-base">
+            <span>云端地址</span>
+            <input
+              id="cloud-base"
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              spellCheck="false"
+              value={cloudConfig.base}
+              onChange={(event) => updateCloud('base', event.target.value)}
+              placeholder="https://gaoshu-cloud.onrender.com"
+            />
+            <small>自动兼容根路径和 /api 前缀。</small>
+          </label>
+
+          <label htmlFor="cloud-class-code">
+            <span>班级码</span>
+            <input
+              id="cloud-class-code"
+              type="text"
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck="false"
+              value={cloudConfig.classCode}
+              onChange={(event) =>
+                updateCloud('classCode', event.target.value.toUpperCase())
+              }
+              placeholder="例如 F34F05"
+            />
+          </label>
+
+          <label htmlFor="cloud-class-secret">
+            <span>班级口令（云端启用时填写）</span>
+            <input
+              id="cloud-class-secret"
+              type="password"
+              autoComplete="off"
+              spellCheck="false"
+              value={cloudConfig.classSecret}
+              onChange={(event) =>
+                updateCloud('classSecret', event.target.value)
+              }
+              placeholder="没有口令可留空"
+            />
+            <small>只保存在本机 localStorage，并仅随题库同步请求发送。</small>
+          </label>
+
+          <button
+            type="submit"
+            className="primary-button cloud-sync-button"
+            disabled={syncing}
+          >
+            {syncing ? '正在同步…' : '立即同步'}
+          </button>
+
+          {syncProgress && (
+            <p className={`cloud-sync-progress is-${syncProgress.phase}`} role="status">
+              {syncProgress.message}
+            </p>
+          )}
+
+          {syncResult?.status === 'up-to-date' && (
+            <p className="cloud-sync-result" role="status">
+              已是最新：本地 seq {syncResult.localSeq}，云端 seq{' '}
+              {syncResult.cloudSeq}
+            </p>
+          )}
+
+          {syncResult?.status === 'synced' && (
+            <p className="cloud-sync-result" role="status">
+              同步完成：拉取 {syncResult.fetched} 条，新增{' '}
+              {syncResult.added} 道 / 更新 {syncResult.updated} 道 / 删除{' '}
+              {syncResult.removed} 道；本地题数 {syncResult.beforeCount} →{' '}
+              {syncResult.afterCount}，已写入 seq {syncResult.cloudSeq}。
+            </p>
+          )}
+
+          {syncError && (
+            <div className="cloud-sync-error" role="alert">
+              <strong>同步未完成</strong>
+              <span>{syncError}</span>
+              <small>本地题库保持原样，可检查网络或配置后重试。</small>
+            </div>
+          )}
+        </form>
+      </section>
+
+      <div className="settings-section-divider">
+        <span className="eyebrow">LOCAL AI SETTINGS</span>
+        <h2>AI 讲解设置</h2>
+      </div>
 
       <form className="settings-card" onSubmit={save}>
         <label htmlFor="llm-key">
