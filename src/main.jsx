@@ -1,8 +1,16 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import 'katex/dist/katex.min.css'
-import './index.css'
-import App from './App.jsx'
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
+import "katex/dist/katex.min.css";
+import "./styles/tokens.css";
+import "./styles/premium.css";
+import App from "./App";
+
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <BrowserRouter>
+    <App />
+  </BrowserRouter>
+);
 
 const UPDATE_NOTICE_ID = 'gaoshu-sw-update-notice'
 const SKIP_WAITING_MESSAGE = 'SKIP_WAITING'
@@ -53,12 +61,6 @@ function showUpdateNotice(registration) {
   notice.append(button)
   document.body.append(notice)
 }
-
-createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
