@@ -14,7 +14,7 @@ import InstallApp from "../components/InstallApp";
 // 首页上的 4 个主入口。前三个所有人都有，第 4 个按身份换。
 const PRIMARY_TILES = [
   {
-    to: "/", icon: "📚", a: "#4E86C6", b: "#2B5B84",
+    to: "/bank", icon: "📚", a: "#4E86C6", b: "#2B5B84",
     title: "题库", desc: "按章节、难度、出处、题型筛，勾几道排成练习单",
   },
   {

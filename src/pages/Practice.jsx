@@ -203,7 +203,7 @@ function Setup() {
         <button type="button" className="btn btn-primary btn-lg mobile-row-action" onClick={start} disabled={busy}>
           {busy ? "正在排…" : `开始 ${n} 道`}
         </button>
-        <Link className="btn btn-lg" to="/">回题库自己勾</Link>
+        <Link className="btn btn-lg" to="/bank">回题库自己勾</Link>
         <Link className="btn btn-lg btn-quiet" to="/diagnostic">先做诊断卷（12 道）</Link>
       </div>
     </div>
@@ -594,7 +594,7 @@ function Question({ id }) {
         <div className="notice" style={{ borderLeftColor: "var(--bad)" }}>{err}</div>
         <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
           <button type="button" className="btn" onClick={load}>重试</button>
-          <Link className="btn btn-quiet" to="/">回题库</Link>
+          <Link className="btn btn-quiet" to="/bank">回题库</Link>
         </div>
       </div>
     );
@@ -835,7 +835,7 @@ function Question({ id }) {
                 上一题
               </button>
             )}
-            <Link to="/" className="btn btn-lg btn-quiet">回题库</Link>
+            <Link to="/bank" className="btn btn-lg btn-quiet">回题库</Link>
           </div>
         </>
       )}

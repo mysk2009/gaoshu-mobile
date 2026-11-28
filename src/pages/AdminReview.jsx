@@ -1234,7 +1234,7 @@ export default function AdminReview() {
     clearAdminToken();
     toast("已退出管理员");
     setToken("");
-    navigate("/");
+    navigate("/bank");
   };
 
   const exportSelected = () => {

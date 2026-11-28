@@ -51,7 +51,7 @@ function shouldShowDisclaimer() {
 
 // 顶栏「更多」里的全部功能入口
 const NAV_LINKS = [
-  { to: "/", icon: "📚", label: "题库", end: true },
+  { to: "/bank", icon: "📚", label: "题库", end: true },
   { to: "/practice/start", icon: "✏️", label: "练习单" },
   { to: "/me", icon: "📈", label: "我的档案" },
   { to: "/books/wrong", icon: "🔁", label: "错题本" },
@@ -398,7 +398,7 @@ export default function App() {
   }, []);
 
   useQbankAutoRefresh({
-    enabled: authReady && (loc.pathname === "/" || loc.pathname === "/settings"),
+    enabled: authReady && (loc.pathname === "/bank" || loc.pathname === "/settings"),
     user,
     toast,
   });
@@ -556,8 +556,9 @@ export default function App() {
         <SeedBanner status={seedStatus} onRetry={retrySeed} retrying={seedRetryBusy} />
         <main className="page">
           <Routes>
-            <Route path="/" element={<Bank />} />
+            <Route path="/" element={<Workbench />} />
             <Route path="/home" element={<Workbench />} />
+            <Route path="/bank" element={<Bank />} />
             <Route path="/practice/:id" element={<Practice />} />
             <Route path="/diagnostic" element={<Diagnostic />} />
             <Route path="/me" element={<Profile />} />
@@ -578,7 +579,7 @@ export default function App() {
             <Route path="/admin/token" element={<AdminGate adminOnly><AdminToken /></AdminGate>} />
             <Route path="/admin/teacher-new" element={<AdminGate adminOnly><AdminTeacherNew /></AdminGate>} />
             <Route path="/admin/question-new" element={<AdminGate><AdminQuestionNew /></AdminGate>} />
-            <Route path="*" element={<div className="container"><div className="empty">这一页不存在。<NavLink to="/" style={{ color: "var(--accent)" }}>回题库</NavLink></div></div>} />
+            <Route path="*" element={<div className="container"><div className="empty">这一页不存在。<NavLink to="/bank" style={{ color: "var(--accent)" }}>回题库</NavLink></div></div>} />
           </Routes>
         </main>
         <footer className="footer">

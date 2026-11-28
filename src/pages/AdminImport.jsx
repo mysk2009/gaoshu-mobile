@@ -846,12 +846,12 @@ export default function AdminImport({ mode = "teacher", onDone, onClose }) {
     clearAdminToken();
     setToken("");
     toast("已退出管理员");
-    nav("/");
+      nav("/bank");
   };
   const exitImport = () => {
     if (isStudentMode) {
       if (onClose) onClose();
-      else nav("/");
+      else nav("/bank");
       return;
     }
     if (isTeacherView) {
@@ -863,10 +863,10 @@ export default function AdminImport({ mode = "teacher", onDone, onClose }) {
   const finishImport = () => {
     if (isStudentMode) {
       if (onClose) onClose();
-      else nav("/");
+      else nav("/bank");
       return;
     }
-    nav("/");
+      nav("/bank");
   };
   const exitLabel = isStudentMode
     ? "返回我的题库"

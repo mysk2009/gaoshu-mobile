@@ -154,17 +154,66 @@
 
   .page > .container,
   .page > .bleed-inner,
-  .page > .page-sheet,
-  .wb-hero,
+  .page > .page-sheet {
+    animation: mobilePageIn .18s ease-out both !important;
+    transition: none !important;
+    will-change: auto !important;
+  }
+
+  .wb-hero {
+    animation: mobileRiseIn .26s cubic-bezier(.22, .61, .36, 1) both !important;
+  }
+
+  .wb-tile {
+    animation: mobileRiseIn .28s cubic-bezier(.22, .61, .36, 1) both !important;
+  }
+
+  .wb-tile:nth-child(2) { animation-delay: .035s !important; }
+  .wb-tile:nth-child(3) { animation-delay: .07s !important; }
+  .wb-tile:nth-child(4) { animation-delay: .105s !important; }
+
+  .wb-pill {
+    animation: mobileFadeIn .2s ease-out both !important;
+  }
+
   .wb-hero-figure,
-  .wb-tile,
-  .wb-pill,
   .p-reveal {
     animation: none !important;
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
     will-change: auto !important;
+  }
+
+  @keyframes mobilePageIn {
+    from { opacity: .01; }
+    to { opacity: 1; }
+  }
+
+  @keyframes mobileRiseIn {
+    from { opacity: .01; transform: translate3d(0, 7px, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+  }
+
+  @keyframes mobileFadeIn {
+    from { opacity: .01; }
+    to { opacity: 1; }
+  }
+
+  @keyframes mobileVtOut {
+    to { opacity: 0; }
+  }
+
+  @keyframes mobileVtIn {
+    from { opacity: 0; }
+  }
+
+  ::view-transition-old(root) {
+    animation: mobileVtOut .11s ease both !important;
+  }
+
+  ::view-transition-new(root) {
+    animation: mobileVtIn .16s ease both !important;
   }
 
   .masthead,
@@ -318,6 +367,10 @@
     font-size: 13.5px;
   }
 
+  .bank-actions-frame .bank-actions-primary > .btn {
+    grid-column: 2;
+  }
+
   .bank-actions-frame .bank-actions > .notice {
     grid-column: 1 / -1;
   }
@@ -449,8 +502,33 @@
   .qcard,
   .btn,
   .chip,
-  .nav a {
-    transition: none !important;
+  .nav a,
+  .bank-filter-trigger,
+  .site-nav-links a,
+  .site-nav-icon {
+    transition:
+      transform .09s ease,
+      background-color .14s ease,
+      border-color .14s ease,
+      color .14s ease,
+      opacity .14s ease !important;
+  }
+
+  .btn:active:not(:disabled),
+  .wb-tile:active,
+  .wb-pill:active,
+  .bank-filter-trigger:active,
+  .site-nav-links a:active {
+    transform: scale(.982) !important;
+  }
+
+  .wb-tile::before {
+    opacity: .82;
+    transform: scaleX(1) !important;
+  }
+
+  .site-nav-links a.is-active .site-nav-icon {
+    transform: translateY(-1px) scale(1.055);
   }
 
   .bank-page .qlist > div {
@@ -461,6 +539,29 @@
   .bank-page .qlist .qcard {
     content-visibility: auto;
     contain-intrinsic-size: auto 190px;
+  }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .page > .container,
+  .page > .bleed-inner,
+  .page > .page-sheet,
+  .wb-hero,
+  .wb-tile,
+  .wb-pill,
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+
+  .btn,
+  .qcard,
+  .chip,
+  .nav a,
+  .bank-filter-trigger,
+  .site-nav-links a,
+  .site-nav-icon {
+    transition: none !important;
   }
 }
 
