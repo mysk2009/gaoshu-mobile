@@ -1,0 +1,192 @@
+const DB_NAME = 'gaoshu'
+const DB_VERSION = 1
+
+let dbPromise
+
+function requestAsPromise(request) {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+}
+
+function transactionAsPromise(transaction) {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error)
+    transaction.onabort = () =>
+      reject(transaction.error || new Error('IndexedDB 事务已中止'))
+  })
+}
+
+export function openDb() {
+  if (dbPromise) return dbPromise
+
+  dbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION)
+
+    request.onupgradeneeded = () => {
+      const db = request.result
+      const transaction = request.transaction
+
+      let questionsStore
+      if (!db.objectStoreNames.contains('questions')) {
+        questionsStore = db.createObjectStore('questions', { keyPath: 'id' })
+      } else {
+        questionsStore = transaction.objectStore('questions')
+      }
+
+      if (!questionsStore.indexNames.contains('chapter')) {
+        questionsStore.createIndex('chapter', 'chapter', { unique: false })
+      }
+      if (!questionsStore.indexNames.contains('level')) {
+        questionsStore.createIndex('level', 'level', { unique: false })
+      }
+      if (!questionsStore.indexNames.contains('type')) {
+        questionsStore.createIndex('type', 'type', { unique: false })
+      }
+
+      let attemptsStore
+      if (!db.objectStoreNames.contains('attempts')) {
+        attemptsStore = db.createObjectStore('attempts', {
+          keyPath: 'id',
+          autoIncrement: true,
+        })
+      } else {
+        attemptsStore = transaction.objectStore('attempts')
+      }
+
+      if (!attemptsStore.indexNames.contains('questionId')) {
+        attemptsStore.createIndex('questionId', 'questionId', {
+          unique: false,
+        })
+      }
+
+      if (!db.objectStoreNames.contains('mastery')) {
+        db.createObjectStore('mastery', { keyPath: 'kp' })
+      }
+
+      if (!db.objectStoreNames.contains('meta')) {
+        db.createObjectStore('meta', { keyPath: 'key' })
+      }
+    }
+
+    request.onsuccess = () => {
+      const db = request.result
+      db.onversionchange = () => {
+        db.close()
+        dbPromise = undefined
+      }
+      resolve(db)
+    }
+    request.onerror = () => {
+      dbPromise = undefined
+      reject(request.error)
+    }
+    request.onblocked = () => {
+      dbPromise = undefined
+      reject(new Error('数据库升级被其他页面阻塞，请关闭其他页面后重试'))
+    }
+  })
+
+  return dbPromise
+}
+
+export async function putQuestions(list) {
+  if (!Array.isArray(list)) {
+    throw new TypeError('putQuestions 需要题目数组')
+  }
+
+  const db = await openDb()
+  const transaction = db.transaction('questions', 'readwrite')
+  const store = transaction.objectStore('questions')
+
+  list.forEach((question) => store.put(question))
+  await transactionAsPromise(transaction)
+  return list.length
+}
+
+export async function getQuestions({ chapter, level, type } = {}) {
+  const db = await openDb()
+  const store = db.transaction('questions', 'readonly').objectStore('questions')
+  const questions = await requestAsPromise(store.getAll())
+
+  return questions
+    .filter((question) => !chapter || question.chapter === chapter)
+    .filter(
+      (question) =>
+        level === undefined ||
+        level === null ||
+        level === '' ||
+        Number(question.level) === Number(level),
+    )
+    .filter((question) => !type || question.type === type)
+    .sort((a, b) => String(a.id).localeCompare(String(b.id), 'zh-CN'))
+}
+
+export async function countQuestions() {
+  const db = await openDb()
+  const store = db.transaction('questions', 'readonly').objectStore('questions')
+  return requestAsPromise(store.count())
+}
+
+export async function addAttempt(attempt) {
+  const db = await openDb()
+  const transaction = db.transaction('attempts', 'readwrite')
+  const request = transaction.objectStore('attempts').add(attempt)
+  const id = await requestAsPromise(request)
+  await transactionAsPromise(transaction)
+  return id
+}
+
+export async function getAttempts() {
+  const db = await openDb()
+  const store = db.transaction('attempts', 'readonly').objectStore('attempts')
+  return requestAsPromise(store.getAll())
+}
+
+export async function getMasteryMap() {
+  const db = await openDb()
+  const store = db.transaction('mastery', 'readonly').objectStore('mastery')
+  const records = await requestAsPromise(store.getAll())
+  return Object.fromEntries(records.map((record) => [record.kp, record.value]))
+}
+
+export async function setMastery(kp, value) {
+  const db = await openDb()
+  const transaction = db.transaction('mastery', 'readwrite')
+  transaction.objectStore('mastery').put({
+    kp,
+    value,
+    updatedAt: new Date().toISOString(),
+  })
+  await transactionAsPromise(transaction)
+  return value
+}
+
+export async function replaceMastery(records) {
+  const db = await openDb()
+  const transaction = db.transaction('mastery', 'readwrite')
+  const store = transaction.objectStore('mastery')
+  store.clear()
+  for (const [kp, value] of Object.entries(records)) {
+    store.put({ kp, value, updatedAt: new Date().toISOString() })
+  }
+  await transactionAsPromise(transaction)
+  return records
+}
+
+export async function getMeta(key) {
+  const db = await openDb()
+  const store = db.transaction('meta', 'readonly').objectStore('meta')
+  const record = await requestAsPromise(store.get(key))
+  return record ? record.value : null
+}
+
+export async function setMeta(key, value) {
+  const db = await openDb()
+  const transaction = db.transaction('meta', 'readwrite')
+  transaction.objectStore('meta').put({ key, value })
+  await transactionAsPromise(transaction)
+  return value
+}
