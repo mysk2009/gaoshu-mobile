@@ -599,6 +599,30 @@
   opacity: 0.65;
 }
 
+.print-sheet-header,
+.print-answer-block {
+  display: none;
+}
+
+.practice-list-actions {
+  display: grid;
+  margin-top: 18px;
+  gap: 9px;
+}
+
+.practice-list-actions .primary-button,
+.practice-list-actions .secondary-wide-button {
+  margin-top: 0;
+}
+
+.print-tip {
+  margin: 9px 3px 0;
+  color: #7d8782;
+  font-size: 11px;
+  line-height: 1.55;
+  text-align: center;
+}
+
 .form-error {
   display: block;
   margin: 12px 2px 0;
@@ -1336,6 +1360,46 @@
   margin-top: 13px;
 }
 
+.cloud-sync-section {
+  margin-top: 18px;
+  padding: 18px 16px;
+  border: 1px solid #d5cdbb;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(218, 182, 99, 0.16), transparent 38%),
+    rgba(255, 255, 255, 0.76);
+}
+
+.cloud-sync-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.cloud-sync-heading h2,
+.settings-section-divider h2 {
+  margin: 5px 0 0;
+  color: #1d3029;
+  font-family: "Songti SC", "STSong", Georgia, serif;
+  font-size: 21px;
+}
+
+.cloud-sync-heading .eyebrow,
+.settings-section-divider .eyebrow {
+  color: #8b7442;
+}
+
+.cloud-sync-badge {
+  flex: none;
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: #315f50;
+  font-size: 11px;
+  font-weight: 700;
+  background: #e3efe8;
+}
+
 .settings-card {
   display: grid;
   margin-top: 14px;
@@ -1344,6 +1408,75 @@
   border: 1px solid #dedad0;
   border-radius: 19px;
   background: rgba(255, 255, 255, 0.82);
+}
+
+.cloud-sync-card {
+  margin-top: 13px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.cloud-sync-button {
+  margin-top: 0;
+}
+
+.cloud-sync-progress,
+.cloud-sync-result {
+  margin: 0;
+  padding: 11px 12px;
+  border-radius: 11px;
+  color: #486158;
+  font-size: 12px;
+  line-height: 1.6;
+  background: #eef1eb;
+}
+
+.cloud-sync-progress::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: 1px;
+  background: #b58b42;
+  content: "";
+}
+
+.cloud-sync-progress.is-done {
+  color: #286a52;
+  background: #e5f1ea;
+}
+
+.cloud-sync-result {
+  color: #286a52;
+  background: #e5f1ea;
+}
+
+.cloud-sync-error {
+  display: grid;
+  padding: 12px 13px;
+  gap: 4px;
+  border: 1px solid #dfbca9;
+  border-radius: 12px;
+  color: #914e38;
+  font-size: 12px;
+  line-height: 1.55;
+  background: #fbf1ea;
+}
+
+.cloud-sync-error strong {
+  color: #7d3e2d;
+}
+
+.cloud-sync-error small {
+  color: #8f695c;
+  font-size: 11px;
+}
+
+.settings-section-divider {
+  margin-top: 28px;
+  padding: 0 3px;
 }
 
 .settings-card label {
@@ -1696,5 +1829,172 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 14mm 16mm;
+  }
+
+  :root {
+    color: #000;
+    background: #fff;
+    font-size: 12pt;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 0;
+    background: #fff !important;
+  }
+
+  body {
+    overflow: visible;
+  }
+
+  .page {
+    width: auto;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    background: #fff !important;
+  }
+
+  .site-nav,
+  .practice-nav,
+  .practice-list-hero,
+  .practice-summary,
+  .practice-list-actions,
+  .print-tip,
+  .practice-state,
+  .practice-list-copy .question-meta {
+    display: none !important;
+  }
+
+  .print-sheet-header {
+    display: block;
+    padding: 2mm 0 8mm;
+    border-bottom: 1px solid #000;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .print-sheet-header > span {
+    display: block;
+    color: #000;
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+
+  .print-sheet-header h1 {
+    margin: 6mm 0 0;
+    color: #000;
+    font-family: "Songti SC", "STSong", Georgia, serif;
+    font-size: 22pt;
+    line-height: 1.3;
+  }
+
+  .print-sheet-header p {
+    margin: 10mm 0 0;
+    color: #000;
+    font-size: 10pt;
+  }
+
+  .practice-list {
+    display: block;
+    margin: 0;
+  }
+
+  .practice-list-item {
+    overflow: visible;
+    margin: 0;
+    padding: 0 0 5mm;
+    border: 0;
+    border-radius: 0;
+    background: #fff !important;
+    box-shadow: none;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .practice-list-item + .practice-list-item {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .practice-list-trigger {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+    color: #000;
+    text-align: left;
+    background: #fff;
+    appearance: none;
+  }
+
+  .practice-order {
+    display: block;
+    padding: 0 0 3mm;
+    color: #000;
+    font-size: 9pt;
+    font-weight: 700;
+  }
+
+  .practice-list-copy,
+  .practice-stem {
+    display: block;
+    overflow: visible;
+    color: #000;
+  }
+
+  .practice-stem {
+    font-family: "Songti SC", "STSong", Georgia, serif;
+    font-size: 12pt;
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset;
+  }
+
+  .practice-stem .formula-inline,
+  .practice-stem .formula-display {
+    max-width: none;
+    overflow: visible;
+  }
+
+  .practice-stem .formula-display,
+  .practice-stem .katex-display {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .practice-stem .katex {
+    color: #000;
+    font-size: 1.03em;
+  }
+
+  .print-answer-block {
+    display: block;
+    min-height: 58mm;
+    margin-top: 10mm;
+    padding: 3mm;
+    border: 1px solid #777;
+    color: #555;
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 8pt;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }
