@@ -242,6 +242,12 @@ function App() {
     }
   }
 
+  async function refreshQuestionBank() {
+    const loadedQuestions = await getQuestions()
+    setQuestions(loadedQuestions)
+    return loadedQuestions.length
+  }
+
   if (status === 'ready' && route.page === 'practice') {
     if (selectedQuestion) {
       return (
@@ -299,6 +305,7 @@ function App() {
     return (
       <SettingsPage
         notice={route.notice}
+        onQuestionsChanged={refreshQuestionBank}
         onBack={() => {
           window.location.hash = route.returnHash
         }}
