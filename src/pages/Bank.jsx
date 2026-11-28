@@ -16,6 +16,8 @@ import Formula from "../components/Formula";
 import QuestionImages from "../components/QuestionImages";
 import SolutionModal from "../components/SolutionModal";
 import Modal from "../components/Modal";
+import InstallApp from "../components/InstallApp";
+import MobileBankFilters from "../components/MobileBankFilters";
 import { formatSource } from "../lib/source";
 import {
   QBANK_AUTO_REFRESH_EVENT,
@@ -43,7 +45,6 @@ export default function Bank() {
   const [qbankSwitchConfirm, setQbankSwitchConfirm] = useState(false);
   const [refreshingBank, setRefreshingBank] = useState(false);
   const [newQuestionsNotice, setNewQuestionsNotice] = useState(null);
-  const [originFilter, setOriginFilter] = useState("all");
   const [myQuestionCount, setMyQuestionCount] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const qTimer = useRef(null);
@@ -164,8 +165,10 @@ export default function Bank() {
         secret: qbankConfig.secret,
       });
       setQbankUpdateInfo(updateResult);
+      return updateResult;
     } catch (e) {
       setQbankUpdateInfo(null);
+      return null;
     }
   }, [user, qbankConfig.configured, qbankConfig.classCode, qbankConfig.secret, qbankAddress]);
 
@@ -210,7 +213,7 @@ export default function Bank() {
         loadMyQuestionCount(),
       ]);
       if (nextTopics) setTopics(nextTopics);
-      if (next) toast(`题库已刷新，共 ${Number(next.total || 0)} 道`);
+      if (next) toast(`题库数据已检查，共 ${Number(next.total || 0)} 道`);
       return next;
     } finally {
       setRefreshingBank(false);
@@ -266,6 +269,24 @@ export default function Bank() {
     }
   };
 
+  const checkBankUpdates = async () => {
+    if (refreshingBank || qbankUpdating) return;
+    window.__gaoshuServiceWorker?.update?.().catch(() => {});
+    const next = await refreshBankNow();
+    if (!next) return;
+
+    if (user?.role === "student" && !isEditor) {
+      const info = await refreshQbankMeta();
+      if (info?.hasUpdate) {
+        await updateQbankNow();
+      } else {
+        toast("题库与学习资料已是最新");
+      }
+    } else {
+      toast("题库已是最新");
+    }
+  };
+
   const confirmQbankSwitch = async () => {
     setQbankSwitchConfirm(false);
     await runQbankUpdate();
@@ -289,12 +310,7 @@ export default function Bank() {
     setPicked((p) => (p.includes(qid) ? p.filter((x) => x !== qid) : [...p, qid]));
   };
 
-  const visibleItems = useMemo(() => (
-    data.items || []
-  ).filter((q) => {
-    if (originFilter === "all") return true;
-    return (q.origin || "official") === originFilter;
-  }), [data.items, originFilter]);
+  const visibleItems = data.items || [];
 
   const pageIds = useMemo(() => visibleItems.map((q) => q.id), [visibleItems]);
   const allPagePicked = pageIds.length > 0 && pageIds.every((qid) => picked.includes(qid));
@@ -318,11 +334,6 @@ export default function Bank() {
   const clearAllFilters = () => {
     setQInput("");
     setSp(new URLSearchParams(), { replace: true });
-  };
-
-  const showFilters = () => {
-    const behavior = window.matchMedia?.("(max-width: 720px)").matches ? "auto" : "smooth";
-    document.getElementById("bank-side")?.scrollIntoView({ behavior, block: "start" });
   };
 
   // 提交动作统一由工作台就地触发，题库页不再承载提交入口。
@@ -509,50 +520,16 @@ export default function Bank() {
           </div>
         </section>
         <div className="bleed-inner bank-actions-frame">
-          <div className="bank-actions">
+          <div className="bank-actions bank-actions-primary">
+            <InstallApp />
             <button
               type="button"
               className="btn"
-              onClick={refreshBankNow}
-              disabled={refreshingBank}
+              onClick={checkBankUpdates}
+              disabled={refreshingBank || qbankUpdating}
+              title={qbankUpdateInfo?.hasUpdate ? qbankUpdateText : "检查题库与学习资料更新"}
             >
-              {refreshingBank ? "刷新中…" : "刷新题库"}
-            </button>
-            {isEditor && picked.length > 0 && (
-              <button type="button" className="btn btn-bad" onClick={deletePicked} disabled={deleting}>
-                批量删除（{picked.length}）
-              </button>
-            )}
-            <button type="button" className="btn" onClick={showFilters} id="mobile-filter">筛选</button>
-            {user?.role === "student" && qbankUpdateInfo?.hasUpdate && (
-              <span className="notice" style={{ margin: 0, padding: "6px 10px" }}>
-                {qbankUpdateText}
-                <button
-                  type="button"
-                  className="btn btn-sm btn-quiet"
-                  style={{ marginLeft: 8 }}
-                  onClick={updateQbankNow}
-                  disabled={qbankUpdating}
-                >
-                  {qbankUpdating ? "更新中…" : "现在更新"}
-                </button>
-              </span>
-            )}
-            <button type="button" className="btn btn-primary mobile-row-action" onClick={goPractice}>
-              {picked.length ? `去练习（${picked.length}）` : "生成练习单"}
-            </button>
-            <button
-              type="button"
-              className="btn mobile-row-action"
-              onClick={() => {
-                if (picked.length === 0) {
-                  toast("先在题目卡片上勾选要导出的题");
-                  return;
-                }
-                setExportOpen(true);
-              }}
-            >
-              导出选中（{picked.length}）
+              {refreshingBank || qbankUpdating ? "检查中…" : "检查更新"}
             </button>
           </div>
         </div>
@@ -624,27 +601,6 @@ export default function Bank() {
               />
             )}
           </div>
-          <div className="side-section">
-            <div className="side-title">来源</div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-              {[
-                ["all", "全部"],
-                ["official", "官方"],
-                ["teacher", "老师给的"],
-                ["student", "我导入的"],
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`chip ${originFilter === key ? "on" : ""}`}
-                  aria-pressed={originFilter === key}
-                  onClick={() => setOriginFilter(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
         </aside>
 
         <section style={{ minWidth: 0 }}>
@@ -687,6 +643,13 @@ export default function Bank() {
             </div>
           )}
 
+          {topics && (
+            <MobileBankFilters
+              value={filters}
+              chapters={topics.chapters || []}
+              onChange={(next) => patch(next)}
+            />
+          )}
 
           <div className="bank-toolbar">
             <input
@@ -732,6 +695,29 @@ export default function Bank() {
             >
               清空选择
             </button>
+            <div className="bank-selection-actions">
+              <button type="button" className="btn btn-sm btn-primary" onClick={goPractice}>
+                {picked.length ? `去练习（${picked.length}）` : "生成练习单"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  if (picked.length === 0) {
+                    toast("先在题目卡片上勾选要导出的题");
+                    return;
+                  }
+                  setExportOpen(true);
+                }}
+              >
+                导出选中（{picked.length}）
+              </button>
+              {isEditor && picked.length > 0 && (
+                <button type="button" className="btn btn-sm btn-bad" onClick={deletePicked} disabled={deleting}>
+                  批量删除（{picked.length}）
+                </button>
+              )}
+            </div>
           </div>
 
           {topics && (
@@ -781,16 +767,6 @@ export default function Bank() {
               <div className="empty-result-title">没有符合当前条件的题目</div>
               <p>换个条件试试</p>
               <button type="button" className="btn" onClick={clearAllFilters}>清空全部筛选</button>
-            </div>
-          )}
-
-          {!loading && data.items.length > 0 && visibleItems.length === 0 && !err && (
-            <div className="empty empty-result">
-              <div className="empty-result-title">这一页没有符合来源筛选的题</div>
-              <p>切回“全部”或翻到其他页继续看</p>
-              <button type="button" className="btn" onClick={() => setOriginFilter("all")}>
-                查看全部来源
-              </button>
             </div>
           )}
 

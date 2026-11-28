@@ -13,11 +13,17 @@ function detectPlatform() {
   return "other";
 }
 
+function isWechatBrowser() {
+  return /MicroMessenger/i.test(window.navigator.userAgent || "");
+}
+
 export default function InstallApp() {
   const [promptEvent, setPromptEvent] = useState(null);
   const [visible, setVisible] = useState(false);
   const [platform, setPlatform] = useState("other");
   const [guideOpen, setGuideOpen] = useState(false);
+  const [wechat, setWechat] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (isStandaloneMode()) {
@@ -26,6 +32,7 @@ export default function InstallApp() {
     }
 
     setPlatform(detectPlatform());
+    setWechat(isWechatBrowser());
     setVisible(true);
 
     const capturePrompt = (event) => {
@@ -56,6 +63,11 @@ export default function InstallApp() {
   if (!visible) return null;
 
   const install = async () => {
+    if (wechat) {
+      setCopied(false);
+      setGuideOpen(true);
+      return;
+    }
     const deferred = promptEvent || window.__gaoshuDeferredInstallPrompt;
     if (deferred?.prompt) {
       await deferred.prompt();
@@ -69,39 +81,71 @@ export default function InstallApp() {
   };
 
   const ios = platform === "ios";
+  const currentUrl = typeof window === "undefined" ? "" : window.location.href;
+
+  const copyCurrentUrl = async () => {
+    try {
+      await window.navigator.clipboard.writeText(currentUrl);
+      setCopied(true);
+    } catch {
+      const input = document.getElementById("wechat-current-url");
+      input?.focus();
+      input?.select();
+      setCopied(document.execCommand?.("copy") === true);
+    }
+  };
 
   return (
     <>
-      <button
-        type="button"
-        className="wb-hero-action install-app-button"
-        onClick={install}
-        aria-haspopup={ios ? "dialog" : undefined}
-      >
-        <svg
-          className="wb-hero-action-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
+      <div className="install-entry">
+        <button
+          type="button"
+          className="btn wb-hero-action install-app-button"
+          onClick={install}
+          aria-haspopup={ios || wechat ? "dialog" : undefined}
         >
-          <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
-          <path d="M10 5h4M11 18.5h2" />
-          <path d="M12 8.5v6M9.8 12.3 12 14.5l2.2-2.2" />
-        </svg>
-        安装到手机
-      </button>
+          <svg
+            className="wb-hero-action-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+            <path d="M10 5h4M11 18.5h2" />
+            <path d="M12 8.5v6M9.8 12.3 12 14.5l2.2-2.2" />
+          </svg>
+          安装到手机
+        </button>
+        {wechat && (
+          <p className="install-wechat-inline">微信内不能直接安装，点上方按钮查看浏览器打开方式</p>
+        )}
+      </div>
 
       {guideOpen && (
         <Modal
-          title={ios ? "安装到 iPhone" : "安装到手机"}
+          title={wechat ? "在浏览器中打开并安装" : ios ? "安装到 iPhone" : "安装到手机"}
           onClose={() => setGuideOpen(false)}
           width={430}
         >
-          {ios ? (
+          {wechat ? (
+            <div className="install-guide install-wechat-guide">
+              <div className="install-wechat-alert">
+                <strong>微信内置浏览器不支持 PWA 安装</strong>
+                <p>请点右上角 ··· → 在浏览器打开，然后在浏览器菜单里选择“安装应用”或“添加到主屏幕”。</p>
+              </div>
+              <label className="install-url-label" htmlFor="wechat-current-url">当前链接</label>
+              <div className="install-url-row">
+                <input id="wechat-current-url" readOnly value={currentUrl} onFocus={(event) => event.target.select()} />
+                <button type="button" className="btn btn-sm" onClick={copyCurrentUrl}>
+                  {copied ? "已复制" : "复制链接"}
+                </button>
+              </div>
+            </div>
+          ) : ios ? (
             <div className="install-guide">
               <p>在 Safari 中按下面两步操作，即可从主屏幕打开题库：</p>
               <div className="install-guide-step">

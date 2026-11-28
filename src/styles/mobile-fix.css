@@ -83,8 +83,61 @@
     display: inline-flex !important;
   }
 
+  .install-entry {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .install-entry .install-app-button {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    height: 46px;
+    padding: 0 8px;
+    justify-content: center;
+    color: #fff;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .install-entry .wb-hero-action-icon {
+    width: 17px;
+    height: 17px;
+    margin-right: 5px;
+  }
+
   .shell {
+    background-color: #f3f6f6;
+    background-image:
+      radial-gradient(760px 460px at 6% -12%, rgba(74, 118, 137, .13), transparent 68%),
+      radial-gradient(620px 420px at 96% 14%, rgba(201, 181, 139, .11), transparent 70%),
+      linear-gradient(180deg, #f7faf9 0%, #eef3f3 48%, #f8f6f1 100%);
     background-attachment: scroll !important;
+  }
+
+  .nav {
+    overflow: visible !important;
+    scrollbar-width: auto;
+  }
+
+  .nav-dropdown {
+    top: calc(100% + 6px);
+    right: auto;
+    left: 0;
+    z-index: 90;
+    width: min(244px, calc(100vw - 24px));
+    min-width: 0;
+    max-height: min(420px, calc(100dvh - 120px));
+    overflow-y: auto;
+    border-color: rgba(31, 58, 95, .12);
+    background: rgba(255, 255, 255, .98);
+    box-shadow: 0 18px 44px -20px rgba(24, 42, 66, .28), 0 3px 10px -6px rgba(24, 42, 66, .16);
+  }
+
+  .nav-more-btn {
+    min-height: 40px;
   }
 
   /* Full-screen blur, hue and drift animations are expensive on phone GPUs. */
@@ -364,6 +417,273 @@
   .bank-page .qlist .qcard {
     content-visibility: auto;
     contain-intrinsic-size: auto 190px;
+  }
+}
+
+.bank-mobile-filters {
+  display: none;
+}
+
+.install-entry {
+  display: none;
+}
+
+.bank-filter-modal {
+  width: min(520px, calc(100vw - 24px));
+  max-height: min(84dvh, 760px);
+  overflow-y: auto;
+}
+
+.bank-filter-help {
+  margin: -4px 0 14px;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.bank-chapter-options,
+.bank-section-options {
+  display: grid;
+  gap: 7px;
+}
+
+.bank-chapter-options {
+  max-height: min(48dvh, 390px);
+  overflow-y: auto;
+  padding-right: 3px;
+}
+
+.bank-filter-option {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 13px;
+  border: 1px solid rgba(31, 58, 95, .11);
+  border-radius: 11px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-2);
+  text-align: left;
+  background: rgba(255, 255, 255, .86);
+}
+
+.bank-filter-option span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bank-filter-option small {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+.bank-filter-option.is-selected {
+  border-color: rgba(43, 91, 132, .48);
+  color: var(--accent-deep);
+  background: rgba(43, 91, 132, .10);
+}
+
+.bank-filter-option.is-compact {
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.bank-section-refine,
+.bank-level-editor {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.bank-filter-subtitle {
+  margin-bottom: 10px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.bank-section-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.bank-quick-ranges {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bank-level-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.bank-level-row + .bank-level-row {
+  margin-top: 9px;
+}
+
+.bank-level-row > span {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+.bank-level-options {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.bank-level-options button {
+  min-width: 0;
+  min-height: 38px;
+  padding: 4px;
+  border: 1px solid rgba(31, 58, 95, .12);
+  border-radius: 9px;
+  color: var(--ink-2);
+  background: rgba(255, 255, 255, .84);
+  font-size: 12px;
+}
+
+.bank-level-options button.is-selected {
+  border-color: var(--accent);
+  color: #fff;
+  background: var(--accent);
+}
+
+.bank-filter-actions {
+  display: grid;
+  margin-top: 20px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.install-wechat-inline {
+  margin: 7px 0 0;
+  color: #765c1c;
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.install-wechat-alert {
+  padding: 14px;
+  border: 1px solid rgba(154, 117, 53, .24);
+  border-radius: 13px;
+  color: #625430;
+  background: #fbf7ed;
+}
+
+.install-wechat-alert strong {
+  display: block;
+  color: #473b24;
+  font-size: 14px;
+}
+
+.install-wechat-alert p {
+  margin: 7px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.install-url-label {
+  display: block;
+  margin-top: 14px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.install-url-row {
+  display: grid;
+  margin-top: 6px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px;
+}
+
+.install-url-row input {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 9px;
+  color: var(--ink-2);
+  background: #f8fafb;
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .bank-page .layout-bank > .side {
+    display: none !important;
+  }
+
+  .bank-actions-frame .bank-actions-primary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .bank-selection-actions {
+    display: flex;
+    width: 100%;
+    margin-top: 2px;
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .bank-selection-actions .btn {
+    min-height: 38px;
+    padding-inline: 12px;
+  }
+
+  .bank-mobile-filters {
+    display: grid;
+    margin-bottom: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .bank-filter-trigger {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid rgba(31, 58, 95, .13);
+    border-radius: 11px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--ink-2);
+    background: rgba(255, 255, 255, .88);
+    font-size: 13px;
+    font-weight: 650;
+  }
+
+  .bank-filter-trigger > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bank-filter-trigger.is-active {
+    border-color: rgba(43, 91, 132, .38);
+    color: var(--accent-deep);
+    background: rgba(238, 245, 248, .96);
+  }
+
+  .bank-filter-chevron {
+    flex: none;
+    color: var(--ink-3);
+    font-size: 16px;
+    line-height: 1;
   }
 }
 

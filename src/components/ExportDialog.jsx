@@ -1,9 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import Modal from "./Modal";
 import DifficultyBar from "./DifficultyBar";
+import Formula from "./Formula";
 import * as api from "../lib/api";
-import { chunkIds } from "../lib/exportChunks";
+import { getQuestions } from "../lib/localdb";
 import { useApp } from "../App";
 import { play } from "../lib/sound";
 
@@ -20,6 +22,24 @@ export default function ExportDialog({ ids = [], title = "导出 PDF", userId, o
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [errExpired, setErrExpired] = useState(false);
+  const [printData, setPrintData] = useState(null);
+
+  useEffect(() => {
+    if (!printData) return undefined;
+    let cancelled = false;
+    const frame = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        if (cancelled) return;
+        window.print();
+        setBusy(false);
+        toast("已打开系统打印，请选择“存储为 PDF”");
+      });
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(frame);
+    };
+  }, [printData, toast]);
 
   const toggleLevel = (lv) =>
     setLevels((s) => (s.includes(lv) ? s.filter((x) => x !== lv) : [...s, lv]));
@@ -27,35 +47,45 @@ export default function ExportDialog({ ids = [], title = "导出 PDF", userId, o
   const run = async () => {
     setBusy(true); setErr(""); setErrExpired(false);
     try {
-      const chunks = chunkIds(ids);
-      const baseName = mode === "paper" ? "练习卷" : mode === "answer" ? "答案卷" : "题卷+答案";
-      for (let index = 0; index < chunks.length; index += 1) {
-        const chunk = chunks[index];
-        const blob = await api.exportPdf({
-          ids: chunk, mode, per_page: perPage, blank_lines: blank,
-          levels: levels.length ? levels : null, user_id: userId,
-          title: mode === "paper" ? "大学数学学科题目推荐系统 · 练习卷" : "高等数学答案卷",
-        });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = chunks.length === 1 ? `${baseName}.pdf` : `${baseName}-第${index + 1}卷.pdf`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      const localQuestions = await getQuestions();
+      const byId = new Map(localQuestions.map((question) => [String(question.id), question]));
+      const missingIds = ids.filter((id) => !byId.has(String(id)));
+      const remote = await Promise.allSettled(
+        missingIds.map((id) => api.question(id)),
+      );
+      remote.forEach((result) => {
+        if (result.status === "fulfilled" && result.value?.id != null) {
+          byId.set(String(result.value.id), result.value);
+        }
+      });
+
+      const items = ids
+        .map((id) => byId.get(String(id)))
+        .filter(Boolean)
+        .filter((question) => levels.length === 0 || levels.includes(Number(question.level)));
+      if (items.length === 0) {
+        throw new Error("没有找到可打印的题目，请重新选题后再试");
       }
+
       play("ok");
-      toast(`已导出 ${ids.length} 道，共 ${chunks.length} 卷`);
-      onClose && onClose();
+      setPrintData({
+        items,
+        mode,
+        blank,
+        title: mode === "answer"
+          ? "高等数学 · 答案卷"
+          : "大学数学学科题目推荐系统 · 练习单",
+      });
     } catch (e) {
       play("warn");
       setErr(e.message);
       setErrExpired(api.isAuthExpired(e));
-    } finally {
       setBusy(false);
     }
   };
 
   return (
+    <>
     <Modal title={title} onClose={onClose} width={480}>
       <div className="field">
         <label>导出什么</label>
@@ -114,5 +144,54 @@ export default function ExportDialog({ ids = [], title = "导出 PDF", userId, o
         <button type="button" className="btn" onClick={onClose}>取消</button>
       </div>
     </Modal>
+
+    {printData && createPortal(
+      <section
+        className="local-print-sheet"
+        aria-label="待打印练习单"
+        style={{ "--answer-height": `${Math.max(20, printData.blank * 7)}mm` }}
+      >
+        <header className="local-print-header">
+          <span>GAOSHU MOBILE · PRACTICE SHEET</span>
+          <h1>{printData.title}</h1>
+          <p>
+            姓名：____________________　日期：{new Intl.DateTimeFormat("zh-CN").format(new Date())}　
+            共 {printData.items.length} 道
+          </p>
+        </header>
+        <div className="local-print-list">
+          {printData.items.map((question, index) => (
+            <article className="local-print-item" key={question.id}>
+              <span className="local-print-order">{String(index + 1).padStart(2, "0")}</span>
+              <div className="local-print-copy">
+                <div className="local-print-meta">
+                  <span>L{question.level ?? "?"}</span>
+                  <span>{question.type || "未分类"}</span>
+                  {question.kp && <span>{question.kp}</span>}
+                </div>
+                <div className="local-print-stem"><Formula text={question.stem} /></div>
+                {printData.mode !== "answer" && (
+                  <div className="local-print-answer-space">答题区</div>
+                )}
+                {printData.mode !== "paper" && (
+                  <div className="local-print-solution">
+                    <strong>答案：</strong><Formula text={String(question.answer || "暂无")} />
+                    {Array.isArray(question.solution) && question.solution.length > 0 && (
+                      <div className="local-print-steps">
+                        {question.solution.map((step, stepIndex) => (
+                          <div key={stepIndex}><Formula text={String(step || "")} /></div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>,
+      document.body,
+    )}
+    </>
   );
 }

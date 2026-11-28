@@ -12,6 +12,34 @@ const RouterContext = createContext(null);
 const SITE_ORIGIN = "http://router.local";
 let locationKey = 0;
 
+function parseRoute(value) {
+  const url = new URL(String(value || "/"), SITE_ORIGIN);
+  return {
+    pathname: normalizePathname(url.pathname),
+    search: url.search,
+    hash: url.hash,
+  };
+}
+
+function hashRoute() {
+  if (typeof window === "undefined") return null;
+  const value = window.location.hash;
+  if (!value.startsWith("#/")) return null;
+  return parseRoute(value.slice(1));
+}
+
+function makeServerPathSafe() {
+  if (typeof window === "undefined") return;
+  const pathname = window.location.pathname || "/";
+  if (pathname === "/" || pathname === "/index.html") return;
+  const legacyRoute = `${pathname}${window.location.search || ""}`;
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `/#${legacyRoute}`,
+  );
+}
+
 function normalizePathname(value) {
   const pathname = String(value || "/");
   return pathname.startsWith("/") ? pathname : `/${pathname}`;
@@ -21,10 +49,16 @@ function locationFromWindow() {
   if (typeof window === "undefined") {
     return { pathname: "/", search: "", hash: "", state: null, key: "server" };
   }
+  makeServerPathSafe();
+  const route = hashRoute() || parseRoute(
+    window.location.pathname === "/index.html"
+      ? "/"
+      : `${window.location.pathname || "/"}${window.location.search || ""}`,
+  );
   return {
-    pathname: window.location.pathname || "/",
-    search: window.location.search || "",
-    hash: window.location.hash || "",
+    pathname: route.pathname,
+    search: route.search,
+    hash: route.hash,
     state: window.history.state?.state ?? null,
     key: String(window.history.state?.key || `history-${locationKey}`),
   };
@@ -51,16 +85,20 @@ function resolveTarget(to, current) {
 
 function routeHref(to, current) {
   const target = resolveTarget(to, current);
-  return `${target.pathname}${target.search}${target.hash}`;
+  return `#${target.pathname}${target.search}${target.hash}`;
 }
 
 export function BrowserRouter({ children }) {
   const [location, setLocation] = useState(locationFromWindow);
 
   useEffect(() => {
-    const onPopState = () => setLocation(locationFromWindow());
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
+    const onLocationChange = () => setLocation(locationFromWindow());
+    window.addEventListener("popstate", onLocationChange);
+    window.addEventListener("hashchange", onLocationChange);
+    return () => {
+      window.removeEventListener("popstate", onLocationChange);
+      window.removeEventListener("hashchange", onLocationChange);
+    };
   }, []);
 
   const navigate = useCallback((to, options = {}) => {

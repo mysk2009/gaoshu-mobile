@@ -5,6 +5,7 @@ import "katex/dist/katex.min.css";
 import "./styles/tokens.css";
 import "./styles/premium.css";
 import "./styles/mobile-fix.css";
+import "./styles/print.css";
 import App from "./App";
 
 window.__gaoshuDeferredInstallPrompt = null;

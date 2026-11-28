@@ -530,14 +530,14 @@ export default function App() {
       setU(null);
       setAuthExpired(true);
       toast("登录已失效，请重新登录");
-      const path = window.location.pathname;
+      const path = loc.pathname;
       if (path === "/settings" || path.startsWith("/teacher")) {
         nav("/login", { replace: true, state: { authExpired: true } });
       }
     };
     window.addEventListener("gs-auth-expired", onAuthExpired);
     return () => window.removeEventListener("gs-auth-expired", onAuthExpired);
-  }, [nav, toast]);
+  }, [loc.pathname, nav, toast]);
 
   const ctx = {
     user, authExpired, doLogin, doLogout, toast, seedStatus,

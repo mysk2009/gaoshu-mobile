@@ -1,10 +1,5 @@
-const CACHE_NAME = 'gaoshu-mobile-v4'
+const CACHE_NAME = 'gaoshu-mobile-v5'
 const SKIP_WAITING_MESSAGE = 'SKIP_WAITING'
-const LEGACY_CACHE_NAMES = new Set([
-  'gaoshu-mobile-v1',
-  'gaoshu-mobile-v2',
-  'gaoshu-mobile-v3',
-])
 const ROOT_URL = new URL('./', self.location.href)
 const INDEX_URL = new URL('index.html', ROOT_URL).href
 const SEED_URL = new URL('seed-questions.json', ROOT_URL).href
@@ -18,10 +13,33 @@ const APP_SHELL_URL_SET = new Set(APP_SHELL_URLS)
 const ASSET_PATTERN =
   /["']([^"']+\.(?:js|css|svg|png|webp|woff2?|ttf|otf))["']/g
 const CSS_URL_PATTERN = /url\(\s*(?:["']?)([^"')]+)(?:["']?)\s*\)/g
+const INSTALL_CACHE_BUDGET_MS = 1800
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function settleWithin(promise, timeoutMs) {
+  return Promise.race([
+    Promise.resolve(promise).catch(() => undefined),
+    delay(timeoutMs),
+  ])
+}
+
+async function cacheOne(cache, url) {
+  try {
+    const response = await fetch(new Request(url, { cache: 'reload' }))
+    if (response.ok) await cache.put(url, response)
+  } catch (error) {
+    // Optional install assets must never keep the worker stuck installing.
+    console.warn('Service Worker cache skipped', url, error)
+  }
+}
 
 async function cacheBuildAssets(cache) {
   const response = await fetch(INDEX_URL, { cache: 'reload' })
-  if (!response.ok) throw new Error(`首页缓存失败：HTTP ${response.status}`)
+  if (!response.ok) {
+    console.warn('Service Worker index cache skipped', response.status)
+    return
+  }
 
   const html = await response.clone().text()
   await cache.put(INDEX_URL, response)
@@ -40,29 +58,46 @@ async function cacheBuildAssets(cache) {
     if (seen.has(url)) continue
     seen.add(url)
 
-    const assetResponse = await fetch(url, { cache: 'reload' })
-    if (!assetResponse.ok) {
-      throw new Error(`静态资源缓存失败：${url}（HTTP ${assetResponse.status}）`)
-    }
+    try {
+      const assetResponse = await fetch(url, { cache: 'reload' })
+      if (!assetResponse.ok) {
+        console.warn('Service Worker asset cache skipped', url, assetResponse.status)
+        continue
+      }
 
-    if (new URL(url).pathname.endsWith('.css')) {
-      const css = await assetResponse.clone().text()
-      let cssMatch
+      if (new URL(url).pathname.endsWith('.css')) {
+        const css = await assetResponse.clone().text()
+        let cssMatch
 
-      while ((cssMatch = CSS_URL_PATTERN.exec(css)) !== null) {
-        if (cssMatch[1].startsWith('data:')) continue
-        const nestedUrl = new URL(cssMatch[1], url)
-        if (nestedUrl.origin === self.location.origin) {
-          assetUrls.push(nestedUrl.href)
+        while ((cssMatch = CSS_URL_PATTERN.exec(css)) !== null) {
+          if (cssMatch[1].startsWith('data:')) continue
+          const nestedUrl = new URL(cssMatch[1], url)
+          if (nestedUrl.origin === self.location.origin) {
+            assetUrls.push(nestedUrl.href)
+          }
         }
       }
+      await cache.put(url, assetResponse)
+    } catch (error) {
+      console.warn('Service Worker asset cache skipped', url, error)
     }
-
-    await cache.put(url, assetResponse)
   }
 }
 
-async function networkFirst(request, cacheKey = request) {
+async function prepareInstallCache() {
+  try {
+    const cache = await caches.open(CACHE_NAME)
+    await Promise.allSettled([
+      cacheBuildAssets(cache),
+      cacheOne(cache, SEED_URL),
+      ...APP_SHELL_URLS.map((url) => cacheOne(cache, url)),
+    ])
+  } catch (error) {
+    console.warn('Service Worker precache skipped', error)
+  }
+}
+
+async function networkFirst(request, cacheKey = request, fallbackOnErrorStatus = false) {
   try {
     const networkRequest = new Request(request, { cache: 'no-store' })
     const response = await fetch(networkRequest)
@@ -70,6 +105,9 @@ async function networkFirst(request, cacheKey = request) {
     if (response.ok) {
       const cache = await caches.open(CACHE_NAME)
       await cache.put(cacheKey, response.clone())
+    } else if (fallbackOnErrorStatus) {
+      const cached = await caches.match(cacheKey)
+      if (cached) return cached
     }
 
     return response
@@ -94,18 +132,10 @@ async function cacheFirst(request) {
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(CACHE_NAME)
-      await Promise.all([
-        cacheBuildAssets(cache),
-        cache.add(new Request(SEED_URL, { cache: 'reload' })),
-        ...APP_SHELL_URLS.map((url) =>
-          cache.add(new Request(url, { cache: 'reload' })),
-        ),
+      await Promise.allSettled([
+        self.skipWaiting(),
+        settleWithin(prepareInstallCache(), INSTALL_CACHE_BUDGET_MS),
       ])
-      const cacheNames = await caches.keys()
-      if (cacheNames.some((name) => LEGACY_CACHE_NAMES.has(name))) {
-        await self.skipWaiting()
-      }
     })(),
   )
 })
@@ -113,13 +143,22 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const cacheNames = await caches.keys()
-      await Promise.all(
-        cacheNames
-          .filter((name) => name !== CACHE_NAME)
-          .map((name) => caches.delete(name)),
-      )
-      await self.clients.claim()
+      const cleanup = (async () => {
+        try {
+          const cacheNames = await caches.keys()
+          await Promise.allSettled(
+            cacheNames
+              .filter((name) => name !== CACHE_NAME)
+              .map((name) => caches.delete(name)),
+          )
+        } catch (error) {
+          console.warn('Service Worker old cache cleanup skipped', error)
+        }
+      })()
+      await Promise.allSettled([
+        self.clients.claim(),
+        settleWithin(cleanup, 1000),
+      ])
     })(),
   )
 })
@@ -138,7 +177,7 @@ self.addEventListener('fetch', (event) => {
   if (requestUrl.origin !== self.location.origin) return
 
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, INDEX_URL))
+    event.respondWith(networkFirst(request, INDEX_URL, true))
     return
   }
 
