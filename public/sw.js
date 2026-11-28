@@ -1,4 +1,10 @@
-const CACHE_NAME = 'gaoshu-mobile-v3'
+const CACHE_NAME = 'gaoshu-mobile-v4'
+const SKIP_WAITING_MESSAGE = 'SKIP_WAITING'
+const LEGACY_CACHE_NAMES = new Set([
+  'gaoshu-mobile-v1',
+  'gaoshu-mobile-v2',
+  'gaoshu-mobile-v3',
+])
 const ROOT_URL = new URL('./', self.location.href)
 const INDEX_URL = new URL('index.html', ROOT_URL).href
 const SEED_URL = new URL('seed-questions.json', ROOT_URL).href
@@ -8,6 +14,7 @@ const APP_SHELL_URLS = [
   'icons/icon-512.png',
   'icons/apple-touch-icon.png',
 ].map((path) => new URL(path, ROOT_URL).href)
+const APP_SHELL_URL_SET = new Set(APP_SHELL_URLS)
 const ASSET_PATTERN =
   /["']([^"']+\.(?:js|css|svg|png|webp|woff2?|ttf|otf))["']/g
 const CSS_URL_PATTERN = /url\(\s*(?:["']?)([^"')]+)(?:["']?)\s*\)/g
@@ -55,6 +62,35 @@ async function cacheBuildAssets(cache) {
   }
 }
 
+async function networkFirst(request, cacheKey = request) {
+  try {
+    const networkRequest = new Request(request, { cache: 'no-store' })
+    const response = await fetch(networkRequest)
+
+    if (response.ok) {
+      const cache = await caches.open(CACHE_NAME)
+      await cache.put(cacheKey, response.clone())
+    }
+
+    return response
+  } catch {
+    const cached = await caches.match(cacheKey)
+    return cached || Response.error()
+  }
+}
+
+async function cacheFirst(request) {
+  const cached = await caches.match(request)
+  if (cached) return cached
+
+  const response = await fetch(request)
+  if (response.ok) {
+    const cache = await caches.open(CACHE_NAME)
+    await cache.put(request, response.clone())
+  }
+  return response
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -66,7 +102,10 @@ self.addEventListener('install', (event) => {
           cache.add(new Request(url, { cache: 'reload' })),
         ),
       ])
-      await self.skipWaiting()
+      const cacheNames = await caches.keys()
+      if (cacheNames.some((name) => LEGACY_CACHE_NAMES.has(name))) {
+        await self.skipWaiting()
+      }
     })(),
   )
 })
@@ -85,6 +124,12 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type === SKIP_WAITING_MESSAGE) {
+    event.waitUntil(self.skipWaiting())
+  }
+})
+
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET') return
@@ -93,34 +138,25 @@ self.addEventListener('fetch', (event) => {
   if (requestUrl.origin !== self.location.origin) return
 
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then(async (response) => {
-          if (response.ok) {
-            const cache = await caches.open(CACHE_NAME)
-            await cache.put(INDEX_URL, response.clone())
-          }
-          return response
-        })
-        .catch(async () => {
-          const cachedIndex = await caches.match(INDEX_URL)
-          return cachedIndex || Response.error()
-        }),
-    )
+    event.respondWith(networkFirst(request, INDEX_URL))
     return
   }
 
-  event.respondWith(
-    (async () => {
-      const cached = await caches.match(request)
-      if (cached) return cached
+  const isJavaScript =
+    request.destination === 'script' || requestUrl.pathname.endsWith('.js')
+  if (isJavaScript) {
+    event.respondWith(networkFirst(request))
+    return
+  }
 
-      const response = await fetch(request)
-      if (response.ok) {
-        const cache = await caches.open(CACHE_NAME)
-        await cache.put(request, response.clone())
-      }
-      return response
-    })(),
-  )
+  const isCacheFirst =
+    requestUrl.href === SEED_URL ||
+    APP_SHELL_URL_SET.has(requestUrl.href) ||
+    ['style', 'font', 'image'].includes(request.destination)
+  if (isCacheFirst) {
+    event.respondWith(cacheFirst(request))
+    return
+  }
+
+  event.respondWith(networkFirst(request))
 })
