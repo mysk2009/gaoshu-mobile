@@ -890,6 +890,7 @@ export default function AdminImport({ mode = "teacher", onDone, onClose }) {
   const persisted = persistedRef.current;
   const restoredScanActive = ACTIVE_SCAN_STATES.has(persisted.scanJob?.state);
   const [drag, setDrag] = useState(false);
+  const [mobileImportNotice, setMobileImportNotice] = useState(false);
   const [busy, setBusy] = useState(restoredScanActive);
   const [preview, setPreview] = useState(null);
   const [previewPage, setPreviewPage] = useState(1);
@@ -3009,6 +3010,23 @@ export default function AdminImport({ mode = "teacher", onDone, onClose }) {
     ));
   };
 
+  const isPhoneImport = () => {
+    if (typeof window === "undefined") return false;
+    const mobileAgent = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+    return mobileAgent || window.matchMedia("(max-width: 720px)").matches;
+  };
+  const showMobileImportNotice = () => {
+    setDrag(false);
+    setMobileImportNotice(true);
+  };
+  const openImportPicker = () => {
+    if (isPhoneImport()) {
+      showMobileImportNotice();
+      return;
+    }
+    fileRef.current?.click();
+  };
+
   if (authExpired) {
     return (
       <div className="container admin-import-page">
@@ -3050,34 +3068,54 @@ export default function AdminImport({ mode = "teacher", onDone, onClose }) {
       </p>
 
       <div
-        className={`import-drop-zone${drag ? " is-drag" : ""}`}
-        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+        className={`import-drop-zone${drag ? " is-drag" : ""}${mobileImportNotice ? " has-mobile-notice" : ""}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          if (!isPhoneImport()) setDrag(true);
+        }}
         onDragLeave={() => setDrag(false)}
-        onDrop={(e) => { e.preventDefault(); setDrag(false); doPreview(e.dataTransfer.files[0]); }}
-        onClick={() => fileRef.current && fileRef.current.click()}
+        onDrop={(e) => {
+          e.preventDefault();
+          if (isPhoneImport()) {
+            showMobileImportNotice();
+            return;
+          }
+          setDrag(false);
+          doPreview(e.dataTransfer.files[0]);
+        }}
+        onClick={openImportPicker}
       >
-        <div className="h3 import-drop-title">
-          {busy
-            ? (scanJob
-              ? "正在逐页转录扫描件，完成后会进入预览"
-              : previewIsPdf && previewWait >= 10
-              ? "正在用 AI 重构公式，最多需要 2 分钟，别关页面"
-              : "正在解析…")
-            : "把文件拖到这里先预览"}
-        </div>
-        {busy && (
-          <div className="dim import-drop-hours num">
-            {scanJob
-              ? scanEtaText(scanJob)
-              : `正在处理，已等待 ${previewWait} 秒`}
-            {!scanJob && lastFile && !/\.pdf$/i.test(lastFile.name || "")
-              ? "（表格要逐条用 AI 标知识点，整份处理完才出结果）"
-              : ""}
+        {mobileImportNotice ? (
+          <div className="mobile-import-notice" role="status" aria-live="polite">
+            <strong>暂时只支持电脑端，手机端无 OCR</strong>
+            <span>导入题目请到电脑上操作。</span>
           </div>
+        ) : (
+          <>
+            <div className="h3 import-drop-title">
+              {busy
+                ? (scanJob
+                  ? "正在逐页转录扫描件，完成后会进入预览"
+                  : previewIsPdf && previewWait >= 10
+                  ? "正在用 AI 重构公式，最多需要 2 分钟，别关页面"
+                  : "正在解析…")
+                : "把文件拖到这里先预览"}
+            </div>
+            {busy && (
+              <div className="dim import-drop-hours num">
+                {scanJob
+                  ? scanEtaText(scanJob)
+                  : `正在处理，已等待 ${previewWait} 秒`}
+                {!scanJob && lastFile && !/\.pdf$/i.test(lastFile.name || "")
+                  ? "（表格要逐条用 AI 标知识点，整份处理完才出结果）"
+                  : ""}
+              </div>
+            )}
+            <div className="dim import-drop-hint">
+              CSV / XLSX / JSON / JSONL / TXT / MD / PDF，一次一个文件；扫描件会先确认页范围
+            </div>
+          </>
         )}
-        <div className="dim import-drop-hint">
-          CSV / XLSX / JSON / JSONL / TXT / MD / PDF，一次一个文件；扫描件会先确认页范围
-        </div>
         <input ref={fileRef} type="file" accept={ACCEPT} style={{ display: "none" }}
           onChange={(e) => { doPreview(e.target.files[0]); e.target.value = ""; }} />
       </div>

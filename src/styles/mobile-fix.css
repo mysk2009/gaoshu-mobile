@@ -93,8 +93,8 @@
   .install-entry .install-app-button {
     width: 100%;
     min-width: 0;
-    min-height: 46px;
-    height: 46px;
+    min-height: 42px;
+    height: 42px;
     padding: 0 8px;
     justify-content: center;
     color: #fff;
@@ -182,6 +182,50 @@
     touch-action: manipulation;
   }
 
+  .btn {
+    min-height: 38px;
+    height: 38px;
+    padding-inline: 14px;
+  }
+
+  .btn-sm {
+    min-height: 32px;
+    height: 32px;
+    padding-inline: 11px;
+  }
+
+  .btn-lg {
+    min-height: 48px;
+    height: 48px;
+    padding-inline: 20px;
+    font-size: 16px;
+  }
+
+  .admin-import-page .import-drop-zone.has-mobile-notice {
+    height: 78px !important;
+    min-height: 78px !important;
+    padding: 10px 14px !important;
+    cursor: default;
+  }
+
+  .mobile-import-notice {
+    display: grid;
+    gap: 2px;
+    text-align: center;
+  }
+
+  .mobile-import-notice strong {
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .mobile-import-notice span {
+    color: var(--ink-3);
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
   .wb-hero {
     padding: 22px 18px 24px;
     align-items: flex-start;
@@ -199,12 +243,12 @@
 
   .wb-hero-compact-actions .wb-hero-action {
     display: inline-flex;
-    height: 40px;
-    min-height: 40px;
-    padding: 0 14px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 12px;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
+    font-size: 12.5px;
   }
 
   .wb-main,
@@ -268,10 +312,10 @@
   .bank-actions-frame .bank-actions > .btn {
     width: 100%;
     min-width: 0;
-    min-height: 46px;
-    height: 46px;
-    padding: 0 8px;
-    font-size: 14px;
+    min-height: 42px;
+    height: 42px;
+    padding: 0 7px;
+    font-size: 13.5px;
   }
 
   .bank-actions-frame .bank-actions > .notice {
@@ -512,15 +556,10 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.bank-quick-ranges {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
 
 .bank-level-row {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-columns: 68px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
 }
@@ -542,7 +581,7 @@
 
 .bank-level-options button {
   min-width: 0;
-  min-height: 38px;
+  min-height: 34px;
   padding: 4px;
   border: 1px solid rgba(31, 58, 95, .12);
   border-radius: 9px;
@@ -557,12 +596,6 @@
   background: var(--accent);
 }
 
-.bank-filter-actions {
-  display: grid;
-  margin-top: 20px;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px;
-}
 
 .install-wechat-inline {
   margin: 7px 0 0;
@@ -653,8 +686,8 @@
     display: flex;
     width: 100%;
     min-width: 0;
-    min-height: 44px;
-    padding: 10px 12px;
+    min-height: 40px;
+    padding: 9px 11px;
     border: 1px solid rgba(31, 58, 95, .13);
     border-radius: 11px;
     align-items: center;

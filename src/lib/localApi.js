@@ -1164,7 +1164,7 @@ async function localRequest(path, options = {}) {
 
   if (pathname === "/api/admin/queue") {
     const questions = (await allQuestions()).filter((item) => item.proof_state !== "rendered");
-    return { items: questions, total: questions.length };
+    return { items: questions, total: questions.length, reports: [] };
   }
   if (pathname === "/api/admin/deleted") {
     const questions = (await allQuestions()).filter((item) => item.deleted_at);

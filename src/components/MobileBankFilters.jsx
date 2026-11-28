@@ -2,12 +2,6 @@ import React, { useEffect, useState } from "react";
 import Modal from "./Modal";
 
 const ALL_LEVELS = [0, 1, 2, 3, 4, 5];
-const QUICK_RANGES = [
-  { label: "全部难度", min: null, max: null },
-  { label: "L0–L1", min: 0, max: 1 },
-  { label: "L2–L3", min: 2, max: 3 },
-  { label: "L4–L5", min: 4, max: 5 },
-];
 
 function difficultyLabel(min, max) {
   if (min === null || max === null) return "全部难度";
@@ -52,29 +46,28 @@ export default function MobileBankFilters({ value, chapters = [], onChange }) {
     setPanel(null);
   };
 
-  const selectPreset = (range) => {
-    onChange({ level_min: range.min, level_max: range.max, page: 1 });
+  const applyRange = (nextMin, nextMax) => {
+    const allLevels = nextMin === 0 && nextMax === 5;
+    onChange({
+      level_min: allLevels ? null : nextMin,
+      level_max: allLevels ? null : nextMax,
+      page: 1,
+    });
     setPanel(null);
   };
 
   const setMinimum = (level) => {
+    const nextMax = Math.max(maxLevel, level);
     setMinLevel(level);
-    setMaxLevel((current) => Math.max(current, level));
+    setMaxLevel(nextMax);
+    applyRange(level, nextMax);
   };
 
   const setMaximum = (level) => {
+    const nextMin = Math.min(minLevel, level);
     setMaxLevel(level);
-    setMinLevel((current) => Math.min(current, level));
-  };
-
-  const applyDifficulty = () => {
-    const allLevels = minLevel === 0 && maxLevel === 5;
-    onChange({
-      level_min: allLevels ? null : minLevel,
-      level_max: allLevels ? null : maxLevel,
-      page: 1,
-    });
-    setPanel(null);
+    setMinLevel(nextMin);
+    applyRange(nextMin, level);
   };
 
   return (
@@ -146,27 +139,11 @@ export default function MobileBankFilters({ value, chapters = [], onChange }) {
       )}
 
       {panel === "difficulty" && (
-        <Modal title="选择难度范围" onClose={() => setPanel(null)} width={520} className="bank-filter-modal">
-          <p className="bank-filter-help">点选范围即可，不需要拖动滑块。</p>
-          <div className="bank-quick-ranges">
-            {QUICK_RANGES.map((range) => {
-              const active = (value.level_min ?? null) === range.min && (value.level_max ?? null) === range.max;
-              return (
-                <button
-                  key={range.label}
-                  type="button"
-                  className={"bank-filter-option is-compact " + (active ? "is-selected" : "")}
-                  onClick={() => selectPreset(range)}
-                >
-                  {range.label}
-                </button>
-              );
-            })}
-          </div>
+        <Modal title="选择难度" onClose={() => setPanel(null)} width={520} className="bank-filter-modal">
+          <p className="bank-filter-help">点选最低或最高难度，选完自动收起。</p>
           <div className="bank-level-editor">
-            <div className="bank-filter-subtitle">自定义范围</div>
             <div className="bank-level-row">
-              <span>最低</span>
+              <span>最低难度</span>
               <div className="bank-level-options" role="group" aria-label="最低难度">
                 {ALL_LEVELS.map((level) => (
                   <button
@@ -181,7 +158,7 @@ export default function MobileBankFilters({ value, chapters = [], onChange }) {
               </div>
             </div>
             <div className="bank-level-row">
-              <span>最高</span>
+              <span>最高难度</span>
               <div className="bank-level-options" role="group" aria-label="最高难度">
                 {ALL_LEVELS.map((level) => (
                   <button
@@ -196,17 +173,7 @@ export default function MobileBankFilters({ value, chapters = [], onChange }) {
               </div>
             </div>
           </div>
-          <div className="bank-filter-actions">
-            <button type="button" className="btn btn-quiet" onClick={() => {
-              setMinLevel(0);
-              setMaxLevel(5);
-            }}>
-              重置
-            </button>
-            <button type="button" className="btn btn-primary" onClick={applyDifficulty}>
-              应用 {difficultyLabel(minLevel, maxLevel)}
-            </button>
-          </div>
+
         </Modal>
       )}
     </>
