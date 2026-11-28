@@ -74,6 +74,16 @@ export default function PracticeListPage({
     })
   }, [attempts, plan, questions])
 
+  const printDate = useMemo(
+    () =>
+      new Intl.DateTimeFormat('zh-CN', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      }).format(new Date()),
+    [],
+  )
+
   const completed = items.filter((item) => item.attempt)
   const correct = completed.filter(
     (item) => item.attempt.result === 'right',
@@ -147,6 +157,12 @@ export default function PracticeListPage({
         </button>
         <span className="practice-list-kicker">练习单</span>
       </nav>
+
+      <section className="print-sheet-header" aria-hidden="true">
+        <span>GAOSHU MOBILE · PRACTICE SHEET</span>
+        <h1>练习单 · {printDate} · 共 {items.length} 道</h1>
+        <p>姓名：____________________　得分：________</p>
+      </section>
 
       <header className="practice-list-hero">
         <div>
@@ -227,6 +243,9 @@ export default function PracticeListPage({
                       '题目已不在本地题库'
                     )}
                   </span>
+                  <span className="print-answer-block" aria-hidden="true">
+                    答题区
+                  </span>
                 </span>
                 <span className={`practice-state state-${state}`}>
                   {state === 'right'
@@ -246,14 +265,27 @@ export default function PracticeListPage({
           {error}
         </p>
       )}
-      <button
-        type="button"
-        className="secondary-wide-button"
-        onClick={generateAnother}
-        disabled={generating}
-      >
-        {generating ? '正在按最新记录生成…' : '按最新记录再生成一单'}
-      </button>
+
+      <div className="practice-list-actions">
+        <button
+          type="button"
+          className="primary-button print-export-button"
+          onClick={() => window.print()}
+        >
+          导出 PDF
+        </button>
+        <button
+          type="button"
+          className="secondary-wide-button"
+          onClick={generateAnother}
+          disabled={generating}
+        >
+          {generating ? '正在按最新记录生成…' : '按最新记录再生成一单'}
+        </button>
+      </div>
+      <p className="print-tip">
+        手机上选择「分享 → 打印 → 存储为 PDF」，即可保存当前练习单。
+      </p>
     </main>
   )
 }
