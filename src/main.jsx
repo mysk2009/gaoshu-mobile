@@ -4,7 +4,14 @@ import { BrowserRouter } from "react-router-dom";
 import "katex/dist/katex.min.css";
 import "./styles/tokens.css";
 import "./styles/premium.css";
+import "./styles/mobile-fix.css";
 import App from "./App";
+
+window.__gaoshuDeferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  window.__gaoshuDeferredInstallPrompt = event;
+});
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <BrowserRouter>

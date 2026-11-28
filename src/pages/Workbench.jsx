@@ -9,6 +9,7 @@ import {
 import { submitToTeacher } from "../lib/qbankSubmit";
 import { navWithTransition } from "../lib/transition";
 import Modal from "../components/Modal";
+import InstallApp from "../components/InstallApp";
 
 // 首页上的 4 个主入口。前三个所有人都有，第 4 个按身份换。
 const PRIMARY_TILES = [
@@ -86,6 +87,7 @@ export default function Workbench() {
 
   // 卡片跟着光标轻微倾斜，鼠标离开复位。只写内联 transform，不碰任何数据。
   const tiltMove = (ev) => {
+    if (!window.matchMedia?.("(pointer: fine)").matches) return;
     const el = ev.currentTarget;
     const r = el.getBoundingClientRect();
     const px = (ev.clientX - r.left) / r.width - 0.5;
@@ -246,6 +248,7 @@ export default function Workbench() {
               </svg>
               刷新
             </button>
+            <InstallApp />
             {canCheckQbankUpdates && (
               <button
                 type="button"

@@ -1,0 +1,375 @@
+/* Mobile-only usability fixes. Desktop rules remain untouched. */
+
+.install-app-button {
+  display: none;
+}
+
+.install-guide {
+  display: grid;
+  gap: 12px;
+  color: var(--ink-2);
+}
+
+.install-guide > p {
+  margin: 0 0 4px;
+  line-height: 1.7;
+}
+
+.install-guide-step {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid rgba(31, 58, 95, .10);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .72);
+}
+
+.install-guide-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--accent-deep);
+  background: rgba(43, 91, 132, .10);
+}
+
+.install-guide-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.install-guide-step strong,
+.install-guide-step small {
+  display: block;
+}
+
+.install-guide-step strong {
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.install-guide-step small {
+  margin-top: 3px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.install-guide-browser {
+  display: flex;
+  min-height: 48px;
+  padding: 0 14px;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: 12px;
+  background: #f2f5f8;
+}
+
+.install-guide-share {
+  color: #1a62d6;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -2px;
+}
+
+@media (max-width: 720px) {
+  .install-app-button {
+    display: inline-flex !important;
+  }
+
+  .shell {
+    background-attachment: scroll !important;
+  }
+
+  /* Full-screen blur, hue and drift animations are expensive on phone GPUs. */
+  .p-aurora-spin,
+  .p-motes,
+  .p-cursor-glow,
+  .p-bg-grid,
+  .shell::before,
+  .shell::after,
+  .wb-hero::before {
+    display: none !important;
+    animation: none !important;
+  }
+
+  .page > .container,
+  .page > .bleed-inner,
+  .page > .page-sheet,
+  .wb-hero,
+  .wb-hero-figure,
+  .wb-tile,
+  .wb-pill,
+  .p-reveal {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    will-change: auto !important;
+  }
+
+  .masthead,
+  .wb-hero,
+  .wb-hero-action,
+  .bank-toolbar {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  button,
+  a,
+  .qcard,
+  .hist-col {
+    touch-action: manipulation;
+  }
+
+  .wb-hero {
+    padding: 22px 18px 24px;
+    align-items: flex-start;
+    background-size: auto;
+  }
+
+  .wb-hero-copy {
+    width: 100%;
+  }
+
+  .wb-hero-compact-actions {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .wb-hero-compact-actions .wb-hero-action {
+    display: inline-flex;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 14px;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+  }
+
+  .wb-main,
+  .wb-main-3,
+  .wb-main-4 {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px;
+  }
+
+  .wb-main-3 > .wb-tile:nth-child(3),
+  .wb-main-4 > .wb-tile:nth-child(3),
+  .wb-main-4 > .wb-tile:nth-child(4) {
+    grid-column: auto !important;
+  }
+
+  .wb-tile {
+    width: 100%;
+    min-height: 92px;
+    padding: 18px 16px;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .wb-tile-body strong {
+    font-size: 17px;
+  }
+
+  .wb-tile-body span {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .wb-mine .wb-mine-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .wb-mine .wb-pill {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 12px;
+    justify-content: center;
+    white-space: normal;
+  }
+
+  .bank-actions-frame {
+    padding-top: 12px;
+    padding-bottom: 16px;
+  }
+
+  .bank-actions-frame .bank-actions {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .bank-actions-frame .bank-actions > .btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    height: 46px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+
+  .bank-actions-frame .bank-actions > .notice {
+    grid-column: 1 / -1;
+  }
+
+  .bank-actions-frame .bank-actions > .notice .btn {
+    margin-top: 8px;
+    margin-left: 0 !important;
+  }
+
+  .bank-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .bank-toolbar .input {
+    grid-column: 1 / -1;
+    min-height: 44px;
+    height: 44px;
+  }
+
+  .bank-toolbar .sel-sort,
+  .bank-toolbar .sel-size {
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+  }
+
+  .bank-selection {
+    flex-wrap: wrap;
+    gap: 7px 10px;
+  }
+
+  .bank-selection .selection-clear {
+    margin-left: auto;
+    padding: 6px 0;
+  }
+
+  .bank-hist > div:first-child {
+    flex-wrap: wrap;
+    gap: 5px 10px !important;
+  }
+
+  .bank-hist > div:first-child > span:last-child {
+    margin-left: 0 !important;
+  }
+
+  .bank-hist .hist {
+    height: 108px;
+    gap: 5px;
+  }
+
+  .bank-hist .hist-col {
+    min-width: 0;
+  }
+
+  .bank-page .side {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-inline: contain;
+  }
+
+  .bank-page .side .side-title {
+    color: var(--ink-2);
+    font-size: 12px;
+    letter-spacing: .04em;
+  }
+
+  .bank-page .side .tree-child {
+    min-height: 40px;
+    padding: 9px 6px;
+    color: var(--ink-2);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .bank-page .side .tree-child .tree-count,
+  .bank-page .side .tree-count {
+    color: var(--ink-2);
+    font-size: 13px;
+  }
+
+  .bank-page .side .chip {
+    padding: 0 13px;
+    color: var(--ink-2);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .difficulty-slider-control {
+    display: none;
+  }
+
+  .difficulty-presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .difficulty-preset {
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 4px;
+    border: 1px solid var(--line-2);
+    border-radius: 10px;
+    color: var(--ink-2);
+    background: rgba(255, 255, 255, .82);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .difficulty-preset.is-active {
+    border-color: var(--accent);
+    color: #fff;
+    background: var(--accent);
+  }
+
+  .difficulty-preset.is-all {
+    grid-column: 1 / -1;
+  }
+
+  .difficulty-mobile-hint {
+    margin: 0 0 8px;
+    color: var(--ink-3);
+    font-size: 12px;
+    line-height: 1.55;
+  }
+
+  .qcard,
+  .btn,
+  .chip,
+  .nav a {
+    transition: none !important;
+  }
+
+  .bank-page .qlist > div {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 210px;
+  }
+
+  .bank-page .qlist .qcard {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 190px;
+  }
+}
+
+@media (min-width: 721px) {
+  .difficulty-presets,
+  .difficulty-mobile-hint {
+    display: none !important;
+  }
+}

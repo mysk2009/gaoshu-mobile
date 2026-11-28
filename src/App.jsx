@@ -259,6 +259,11 @@ export default function App() {
         return;
       }
 
+      if (window.matchMedia?.("(max-width: 720px)").matches) {
+        nodes.forEach((n) => n.classList.add("p-in"));
+        return;
+      }
+
       if (typeof IntersectionObserver !== "function") {
         nodes.forEach((n) => n.classList.add("p-in"));
         return;
@@ -318,6 +323,7 @@ export default function App() {
 
   // 光标跟随的柔光：只写两个 CSS 变量，不触发 React 重渲染
   useEffect(() => {
+    if (!window.matchMedia?.("(pointer: fine)").matches) return undefined;
     let frame = 0;
     const onMove = (ev) => {
       if (frame) return;

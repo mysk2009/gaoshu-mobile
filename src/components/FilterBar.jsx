@@ -27,6 +27,34 @@ export default function FilterBar({ value, sources = [], onChange, onClose }) {
             L{lo} – L{hi}
           </span>
         </div>
+        <p className="difficulty-mobile-hint">点选一个难度，无需拖动滑块。</p>
+        <div className="difficulty-presets" role="group" aria-label="按难度筛选">
+          {[0, 1, 2, 3, 4, 5].map((level) => {
+            const active = lo === level && hi === level;
+            return (
+              <button
+                key={level}
+                type="button"
+                className={`difficulty-preset ${active ? "is-active" : ""}`}
+                aria-pressed={active}
+                onClick={() => set(active
+                  ? { level_min: null, level_max: null }
+                  : { level_min: level, level_max: level })}
+              >
+                L{level}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className={`difficulty-preset is-all ${lo === 0 && hi === 5 ? "is-active" : ""}`}
+            aria-pressed={lo === 0 && hi === 5}
+            onClick={() => set({ level_min: null, level_max: null })}
+          >
+            全部难度
+          </button>
+        </div>
+        <div className="difficulty-slider-control">
         <label className="dim xs" htmlFor="lv-lo">最低</label>
         <input
           id="lv-lo" type="range" min={0} max={5} step={1} value={lo}
@@ -45,6 +73,7 @@ export default function FilterBar({ value, sources = [], onChange, onClose }) {
             set({ level_max: v, level_min: Math.min(v, lo) });
           }}
         />
+        </div>
         <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
           <button type="button" className="btn btn-sm btn-quiet" onClick={() => set({ level_min: null, level_max: null })}>
             清除难度

@@ -321,7 +321,8 @@ export default function Bank() {
   };
 
   const showFilters = () => {
-    document.getElementById("bank-side")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const behavior = window.matchMedia?.("(max-width: 720px)").matches ? "auto" : "smooth";
+    document.getElementById("bank-side")?.scrollIntoView({ behavior, block: "start" });
   };
 
   // 提交动作统一由工作台就地触发，题库页不再承载提交入口。

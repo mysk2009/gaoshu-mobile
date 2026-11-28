@@ -6,6 +6,12 @@ export const QBANK_AUTO_REFRESH_EVENT = "gs-qbank-auto-refresh";
 export const QBANK_VERSION_CHANGED_EVENT = "gs-qbank-version-changed";
 export const QBANK_POLL_MS = 20000;
 
+function activePollMs() {
+  return typeof window !== "undefined" && window.matchMedia?.("(max-width: 720px)").matches
+    ? 60000
+    : QBANK_POLL_MS;
+}
+
 function emit(eventName, detail) {
   try {
     window.dispatchEvent(new CustomEvent(eventName, { detail }));
@@ -111,7 +117,7 @@ export function useQbankAutoRefresh({ enabled, user, onVersionChange }) {
 
     const startPolling = () => {
       window.clearInterval(intervalRef.current);
-      intervalRef.current = window.setInterval(poll, QBANK_POLL_MS);
+      intervalRef.current = window.setInterval(poll, activePollMs());
     };
 
     const onVisibility = () => {
