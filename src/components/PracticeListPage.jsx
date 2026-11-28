@@ -94,7 +94,12 @@ export default function PracticeListPage({
     setGenerating(true)
     setError('')
     try {
-      await onGenerate()
+      const nextPlan = await onGenerate()
+      if (nextPlan) {
+        setPlan(nextPlan)
+        setAttempts(await getAttempts())
+        setStatus('ready')
+      }
     } catch (generateError) {
       setError(generateError.message || '练习单生成失败')
     } finally {
