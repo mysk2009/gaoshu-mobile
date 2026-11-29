@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import * as api from "../lib/api";
 import { getAdminToken, setAdminToken, subscribeAdmin } from "../lib/store";
 import { useApp } from "../App";
 
 /**
- * 运营页的门：
- * - 老师默认能进有限运营功能，但管理员专属页仍然需要口令；
- * - 学生/未登录用户进运营页仍然需要口令；
- * - 管理员身份只由口令决定，与登录角色无关。
+ * 运营页的门：没有管理员口令就进不去。
+ * 口令不是"填了就算"，要打一次只读接口验过才放行（错的当场打回）。
  */
 export default function AdminGate({ children, adminOnly = false }) {
   const { toast, user } = useApp();
@@ -61,7 +60,6 @@ export default function AdminGate({ children, adminOnly = false }) {
       setToken(t);
       setInput("");
       setChecked(true);
-      setChecking(false);
       toast("管理员模式已开");
     } catch (e) {
       setErr(e && e.message ? e.message : "口令不对");
@@ -70,10 +68,24 @@ export default function AdminGate({ children, adminOnly = false }) {
     }
   };
 
-  const teacherLimited = user?.role === "teacher" && !adminOnly;
-  if (teacherLimited && !token) return children;
-  if (token && checking) {
-    return <div className="loading" role="status">正在校验管理员口令…</div>;
+  // 老师本人可以直接进（后端只放行「导入 / 审批 / 改自己班的题库」，
+  // 全局推题和全局下架仍然只认管理员口令，老师拿不到这条路）
+  if (user?.role === "teacher") {
+    if (!adminOnly) return children;
+    return (
+      <div className="container-narrow" style={{ paddingTop: "12vh" }}>
+        <div className="label">运营</div>
+        <h1 className="h1" style={{ marginTop: 6 }}>这一页只有管理员能进</h1>
+        <p className="lead" style={{ marginTop: 8, maxWidth: 460 }}>
+          导入题目、审批题目在「导入题库」和「审核队列」里都能用。
+          更换管理员口令、新建教师账号属于管理员操作。
+        </p>
+        <div style={{ display: "flex", gap: 8, marginTop: 24 }}>
+          <Link className="btn btn-primary" to="/admin/import">去导入题库</Link>
+          <Link className="btn btn-quiet" to="/teacher">回教师页</Link>
+        </div>
+      </div>
+    );
   }
   if (token && checked) return children;
 
@@ -81,6 +93,10 @@ export default function AdminGate({ children, adminOnly = false }) {
     <div className="container-narrow" style={{ paddingTop: "12vh" }}>
       <div className="label">运营</div>
       <h1 className="h1" style={{ marginTop: 6 }}>需要管理员口令</h1>
+      {checking ? (
+        <div className="loading">正在校验已保存的口令…</div>
+      ) : (
+        <>
       <div className="admin-gate-form" style={{ display: "flex", gap: 8, marginTop: 24, maxWidth: 460 }}>
         <input
           className="input" type="password" placeholder="管理员口令" value={input}
@@ -101,6 +117,8 @@ export default function AdminGate({ children, adminOnly = false }) {
       <p className="dim xs" style={{ marginTop: 16, maxWidth: 460 }}>
         学生不需要口令：题库、练习、档案、导出都是公开的，只有「运营」要口令。
       </p>
+        </>
+      )}
     </div>
   );
 }

@@ -40,9 +40,7 @@ async function requestCloudAdmin(
 ) {
   const base = normalizeCloudAdminAddress(address);
   const secret = String(adminSecret || "").trim();
-  if (!secret) {
-    throw adminError("管理员模式已失效，请重新解锁", { code: "admin_secret_missing" });
-  }
+  if (!secret) throw adminError("请输入管理员口令", { code: "admin_secret_missing" });
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     throw adminError("当前处于离线状态", { code: "offline" });
   }

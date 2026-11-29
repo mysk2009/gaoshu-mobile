@@ -156,16 +156,15 @@ export const getAdminToken = () => readSession(ADMIN_KEY, "");
 export const setAdminToken = (t) => { writeSession(ADMIN_KEY, t); notifyAdmin(); };
 export const clearAdminToken = () => { writeSession(ADMIN_KEY, ""); notifyAdmin(); };
 
-// 旧版本曾单独持久化云端管理员口令。管理员身份现在统一由本次会话的
-// 管理员口令决定，清掉旧值以免未重新解锁就恢复管理员入口。
-try { localStorage.removeItem(CLOUD_ADMIN_SECRET_KEY); } catch (e) { /* 忽略 */ }
-
-// 云端教师账号与其他管理员功能共用同一把管理员口令。
-export const getCloudAdminSecret = () => getAdminToken();
-export const setCloudAdminSecret = (value) => {
-  setAdminToken(String(value || "").trim());
+// 云端管理员口令单独保存，供教师账号管理页复用；与本机运营页口令互不影响。
+export const getCloudAdminSecret = () => {
+  const value = read(CLOUD_ADMIN_SECRET_KEY, "");
+  return typeof value === "string" ? value : "";
 };
-export const clearCloudAdminSecret = () => clearAdminToken();
+export const setCloudAdminSecret = (value) => {
+  write(CLOUD_ADMIN_SECRET_KEY, String(value || "").trim());
+};
+export const clearCloudAdminSecret = () => write(CLOUD_ADMIN_SECRET_KEY, null);
 
 export const maskKey = (k) => (!k ? "" : k.length > 7 ? `${k.slice(0, 4)}••••${k.slice(-2)}` : "••••");
 

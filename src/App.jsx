@@ -227,7 +227,7 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
           </div>
         </nav>
         <div className="masthead-actions">
-          <div className="header-role-switch" role="group" aria-label="学生、老师和运营入口">
+          <div className="header-role-switch" role="group" aria-label="学生、老师和管理员入口">
             <NavLink
               to="/home"
               className={viewRole === ROLE.STUDENT ? "is-active" : ""}
@@ -250,10 +250,10 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
             <NavLink
               to="/admin"
               className={({ isActive }) => `header-admin-entry${isActive ? " is-active" : ""}`}
-              aria-label="运营入口"
-              title="运营入口：管理员功能需要管理员口令"
+              aria-label="管理员入口"
+              title="管理员入口（需要口令）"
             >
-              运营
+              管理员
             </NavLink>
           </div>
           {!authReady ? (
@@ -871,7 +871,7 @@ export default function App() {
               }}
               style={{ background: "none", border: 0, color: "var(--ink-3)", cursor: "pointer", fontSize: "var(--xs)", padding: 0 }}
             >
-              运营
+              管理员
             </button>
             <span style={{ marginLeft: "auto" }}>V1.9 · 2026-11-25</span>
           </div>
@@ -939,7 +939,7 @@ export default function App() {
             <button type="button" className="btn" onClick={() => setAdminOpen(false)}>取消</button>
           </div>
           <p className="dim xs" style={{ marginBottom: 0 }}>
-            管理员口令只在本会话有效。解锁后可在运营页退出管理员模式。
+            口令只有一处校验，不提示对错以外的东西。退出管理员模式请到设置页清除。
           </p>
         </Modal>
       )}
