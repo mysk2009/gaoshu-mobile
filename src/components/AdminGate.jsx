@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../lib/api";
 import { getAdminToken, setAdminToken, subscribeAdmin } from "../lib/store";
+import { isAdmin } from "../lib/roles";
 import { useApp } from "../App";
 
 /**
@@ -67,6 +68,8 @@ export default function AdminGate({ children, adminOnly = false }) {
       setBusy(false);
     }
   };
+
+  if (isAdmin(user)) return children;
 
   // 老师本人可以直接进（后端只放行「导入 / 审批 / 改自己班的题库」，
   // 全局推题和全局下架仍然只认管理员口令，老师拿不到这条路）

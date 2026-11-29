@@ -8,45 +8,160 @@ import {
 } from "../lib/store";
 import { submitToTeacher } from "../lib/qbankSubmit";
 import { navWithTransition } from "../lib/transition";
+import { ROLE, roleLabel, roleOf } from "../lib/roles";
 import Modal from "../components/Modal";
 import InstallApp from "../components/InstallApp";
 
-// 首页上的 4 个主入口。前三个所有人都有，第 4 个按身份换。
-const PRIMARY_TILES = [
+const STUDENT_ACTIONS = [
   {
-    to: "/bank", icon: "📚", a: "#4E86C6", b: "#2B5B84",
-    title: "题库", desc: "按章节、难度、出处、题型筛，勾几道排成练习单",
+    to: "/practice/start",
+    icon: "practice",
+    title: "开始推荐练习",
+    desc: "按薄弱知识点组一套题，打开就能做",
+    className: "is-primary",
   },
   {
-    to: "/practice/start", icon: "✏️", a: "#9B7BD4", b: "#7155B8",
-    title: "练习单", desc: "按档案推荐出题，做完记用时、错因和掌握度",
+    to: "/bank",
+    icon: "bank",
+    title: "浏览题库",
+    desc: "按章节、难度和题型快速筛选",
   },
   {
-    to: "/me", icon: "📈", a: "#4FB3C4", b: "#2C8B9E",
-    title: "我的档案", desc: "掌握度、错题本、收藏本、练习记录",
+    to: "/me",
+    icon: "profile",
+    title: "查看学习档案",
+    desc: "掌握度、练习记录与 30 天节奏",
+  },
+  {
+    to: "/books/wrong",
+    icon: "repeat",
+    title: "复习错题",
+    desc: "把还没吃透的题重新练一遍",
   },
 ];
 
-const TEACHER_TILE = {
-  to: "/teacher", icon: "🎓", a: "#F0A24E", b: "#D07F27",
-  title: "教师入口", desc: "班级、名单、讲评、学生反馈、发布到云端",
-};
-
-const STUDENT_TILE = {
-  action: "submit", icon: "📤", a: "#5BC08A", b: "#2F9A63",
-  title: "提交给老师", desc: "把做完的题和反馈交给老师；就在这里交，不换页",
-};
-
-const MORE_BUTTONS = [
-  { to: "/books/wrong", icon: "🔁", label: "错题本" },
-  { to: "/books/favorite", icon: "⭐", label: "收藏本" },
-  { to: "/settings", icon: "⚙️", label: "设置" },
-  { to: "/guide", icon: "❓", label: "使用说明" },
+const TEACHER_ACTIONS = [
+  {
+    to: "/teacher/publish",
+    icon: "publish",
+    title: "发布题库",
+    desc: "选题、发布到班级，或撤回错误题目",
+    className: "is-primary",
+  },
+  {
+    to: "/teacher/class",
+    icon: "chart",
+    title: "班级看板",
+    desc: "查看班级进度、正确率与薄弱知识点",
+  },
+  {
+    to: "/teacher/roster",
+    icon: "users",
+    title: "学生名单",
+    desc: "维护名单，查看每个学生的学习状态",
+  },
+  {
+    to: "/teacher/review",
+    icon: "review",
+    title: "讲评清单",
+    desc: "集中处理学生反馈和需要讲评的题",
+  },
 ];
+
+const ADMIN_ACTIONS = [
+  {
+    to: "/admin/import",
+    icon: "admin",
+    title: "题库运营",
+    desc: "导入、校对和上架题库内容",
+    className: "is-primary",
+  },
+  {
+    to: "/admin/review",
+    icon: "review",
+    title: "审核队列",
+    desc: "处理待审核题目、举报与内容修正",
+  },
+  {
+    to: "/admin/teacher-new",
+    icon: "users",
+    title: "教师账号",
+    desc: "创建教师账号并分配教学权限",
+  },
+  {
+    to: "/admin/token",
+    icon: "shield",
+    title: "安全设置",
+    desc: "管理管理员口令和运营权限",
+  },
+];
+
+const TOOL_LINKS = [
+  { to: "/books/favorite", icon: "star", label: "收藏本" },
+  { to: "/books/wrong", icon: "repeat", label: "错题本" },
+  { to: "/settings", icon: "settings", label: "设置" },
+  { to: "/guide", icon: "help", label: "使用说明" },
+];
+
+function QuickIcon({ name }) {
+  const paths = {
+    practice: <><path d="M5 3.5h10l4 4v13H5z" /><path d="M15 3.5v4h4M8 12h8M8 16h5" /></>,
+    bank: <><path d="M4 5.5h6.5a2 2 0 0 1 2 2v11a2.5 2.5 0 0 0-2.5-2.5H4z" /><path d="M20 5.5h-4.5a2 2 0 0 0-2 2v11a2.5 2.5 0 0 1 2.5-2.5H20z" /></>,
+    profile: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6" /></>,
+    repeat: <><path d="M19 8V5l-3 2H9a5 5 0 0 0-5 5" /><path d="m5 16 3-2h7a5 5 0 0 0 5-5" /><path d="m16 3 3 2-3 2M8 19l-3-2 3-2" /></>,
+    publish: <><path d="M4 12 20 5l-4 15-4-6z" /><path d="m12 14 8-9" /></>,
+    chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
+    users: <><circle cx="9" cy="8" r="3" /><path d="M3 20c.4-4 2.4-6 6-6s5.6 2 6 6M16 5.5a3 3 0 0 1 0 5.8M17 14c2.5.4 3.7 2.4 4 6" /></>,
+    review: <><path d="M5 4h14v16H5z" /><path d="m8 12 2 2 5-5M8 17h8" /></>,
+    admin: <><path d="M12 3.2 20 6v5.4c0 4.6-3.1 7.8-8 9.4-4.9-1.6-8-4.8-8-9.4V6z" /><path d="M9 12h6M12 9v6" /></>,
+    shield: <><path d="M12 3.2 20 6v5.4c0 4.6-3.1 7.8-8 9.4-4.9-1.6-8-4.8-8-9.4V6z" /><path d="m8.5 12 2.2 2.2 4.8-5" /></>,
+    star: <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.8-5.4 2.8 1-6-4.4-4.3 6.1-.9z" />,
+    settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2M12 19.2v2M4.5 7l1.8 1M17.7 16l1.8 1M4.5 17l1.8-1M17.7 8l1.8-1" /></>,
+    help: <><circle cx="12" cy="12" r="9" /><path d="M9.8 9a2.4 2.4 0 1 1 3.4 2.2c-.8.4-1.2.9-1.2 1.8M12 17h.01" /></>,
+  };
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[name] || paths.profile}
+    </svg>
+  );
+}
+
+function roleCopy(role, user, total, chapters) {
+  if (role === ROLE.TEACHER) {
+    return {
+      kicker: "教师工作台",
+      title: `${user?.nickname || "老师"}，今天先处理哪一项？`,
+      lead: "发布题库、查看班级进度、处理学生反馈，常用教学任务都在这里。",
+    };
+  }
+  if (role === ROLE.ADMIN) {
+    return {
+      kicker: "管理员中心",
+      title: "系统运营，一处完成",
+      lead: "题库导入、审核、教师账号与运营权限均已按管理员身份开放。",
+    };
+  }
+  if (role === ROLE.STUDENT) {
+    return {
+      kicker: "今日学习",
+      title: `你好，${user.nickname}`,
+      lead: total
+        ? `本地题库已就绪，共 ${total} 道题${chapters ? `、${chapters} 个章节` : ""}。从推荐练习或薄弱点开始。`
+        : "正在准备本地题库，马上就能开始。",
+    };
+  }
+  return {
+    kicker: "高数练习",
+    title: "把会做的题，变成真正掌握的题",
+    lead: "离线题库、个性化推荐、错题复习和学习档案都在手机里。",
+  };
+}
 
 export default function Workbench() {
   const { user, toast } = useApp();
   const nav = useNavigate();
+  const role = roleOf(user);
   const [submitting, setSubmitting] = useState(false);
   const [submitNote, setSubmitNote] = useState("");
   const [topics, setTopics] = useState(null);
@@ -62,8 +177,7 @@ export default function Workbench() {
 
   useEffect(() => {
     let alive = true;
-    api
-      .topics()
+    api.topics()
       .then((data) => { if (alive) setTopics(data); })
       .catch((err) => { if (alive) setError(err.message || "题库统计读取失败"); });
     return () => { alive = false; };
@@ -71,7 +185,7 @@ export default function Workbench() {
 
   useEffect(() => {
     let alive = true;
-    if (user?.role !== "student") {
+    if (role !== ROLE.STUDENT) {
       setMyBankCount(0);
       return () => { alive = false; };
     }
@@ -83,36 +197,18 @@ export default function Workbench() {
         if (alive) setMyBankCount(0);
       });
     return () => { alive = false; };
-  }, [user?.user_id, user?.role]);
+  }, [role, user?.user_id]);
 
-  // 卡片跟着光标轻微倾斜，鼠标离开复位。只写内联 transform，不碰任何数据。
-  const tiltMove = (ev) => {
-    if (!window.matchMedia?.("(pointer: fine)").matches) return;
-    const el = ev.currentTarget;
-    const r = el.getBoundingClientRect();
-    const px = (ev.clientX - r.left) / r.width - 0.5;
-    const py = (ev.clientY - r.top) / r.height - 0.5;
-    el.style.transform =
-      `perspective(900px) rotateX(${(-py * 5).toFixed(2)}deg) rotateY(${(px * 7).toFixed(2)}deg) translateY(-3px)`;
-    // 光斑跟着光标走，形成"表面被打光"的感觉
-    el.style.setProperty("--lx", `${((px + 0.5) * 100).toFixed(1)}%`);
-    el.style.setProperty("--ly", `${((py + 0.5) * 100).toFixed(1)}%`);
-  };
-  const tiltLeave = (ev) => { ev.currentTarget.style.transform = ""; };
+  const go = (to) => navWithTransition(nav, to);
 
-  // 「提交给老师」就地完成：留在工作台，不跳题库页。
-  const onTileClick = async (tile) => {
-    if (tile.action !== "submit") {
-      navWithTransition(nav, tile.to);
-      return;
-    }
+  const submit = async () => {
     if (submitting) return;
     setSubmitting(true);
-    setSubmitNote("正在交给老师…");
-    const res = await submitToTeacher({ user });
+    setSubmitNote("正在提交…");
+    const result = await submitToTeacher({ user });
     setSubmitting(false);
-    setSubmitNote(res.message);
-    toast(res.message);
+    setSubmitNote(result.message);
+    toast(result.message);
   };
 
   const refreshHomeQbankData = async () => {
@@ -126,10 +222,10 @@ export default function Workbench() {
   };
 
   const checkQbankUpdates = async () => {
-    if (!user || user.role !== "student" || adminActive || qbankChecking || qbankUpdating) return;
+    if (!user || role !== ROLE.STUDENT || adminActive || qbankChecking || qbankUpdating) return;
     const settings = getStudentQbankSettings();
     if (!settings.configured) {
-      toast("先在设置里填云端地址、班级码和口令");
+      toast("先在设置里填写云同步信息");
       return;
     }
 
@@ -145,7 +241,7 @@ export default function Workbench() {
         return;
       }
       if (!info.hasUpdate) {
-        toast("已经是最新");
+        toast("题库已经是最新");
         return;
       }
       setQbankUpdate({
@@ -156,7 +252,7 @@ export default function Workbench() {
           secret: settings.secret,
         },
       });
-    } catch (e) {
+    } catch {
       toast("暂时连不上，稍后再试");
     } finally {
       setQbankChecking(false);
@@ -178,184 +274,183 @@ export default function Workbench() {
         toast("暂时连不上，稍后再试");
         return;
       }
-
       setQbankUpdate(null);
       if (updated > 0 || result.switched) {
         if (result.updatedAt) setQbankLastUpdateAt(result.updatedAt);
         const nextTopics = await refreshHomeQbankData();
-        const total = Number(nextTopics?.total ?? topics?.total ?? 0);
-        if (result.switched) {
-          toast(`已切换到新班级，题库更新完成，共 ${total} 道`);
-        } else {
-          toast(`题库已更新 ${updated} 处，共 ${total} 道`);
-        }
+        const totalCount = Number(nextTopics?.total ?? topics?.total ?? 0);
+        toast(result.switched
+          ? `已切换班级，题库共 ${totalCount} 道`
+          : `题库已更新 ${updated} 处`);
       } else {
-        toast("已经是最新");
+        toast("题库已经是最新");
       }
-    } catch (e) {
+    } catch {
       toast("暂时连不上，稍后再试");
     } finally {
       setQbankUpdating(false);
     }
   };
 
-  // 题库数量滚动上来，比直接蹦出一个数字好看
-  const [shownTotal, setShownTotal] = useState(0);
-  useEffect(() => {
-    const target = topics?.total;
-    if (!target) return undefined;
-    let raf = 0;
-    const t0 = performance.now();
-    const tick = (now) => {
-      const p = Math.min(1, (now - t0) / 720);
-      setShownTotal(Math.round(target * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [topics?.total]);
-
-  const chapters = Array.isArray(topics?.chapters) ? topics.chapters.length : null;
-  const roleTile = user?.role === "teacher" ? TEACHER_TILE : user ? STUDENT_TILE : null;
-  const tiles = roleTile ? [...PRIMARY_TILES, roleTile] : PRIMARY_TILES;
-  const canCheckQbankUpdates = user?.role === "student" && !adminActive;
+  const total = Number(topics?.total || 0);
+  const chapters = Array.isArray(topics?.chapters) ? topics.chapters.length : 0;
+  const copy = roleCopy(role, user, total, chapters);
+  const actions = role === ROLE.TEACHER
+    ? TEACHER_ACTIONS
+    : role === ROLE.ADMIN
+      ? ADMIN_ACTIONS
+      : STUDENT_ACTIONS;
+  const canCheckQbankUpdates = role === ROLE.STUDENT && !adminActive;
   const qbankUpdateCount = Number(qbankUpdate?.info?.count || 0);
   const qbankUpdateClassCount = Number(qbankUpdate?.info?.classCount || 0);
   const qbankUpdateGlobalCount = Number(qbankUpdate?.info?.globalCount || 0);
 
   return (
-    <div className="container wb-page">
-      <section className="wb-hero">
-        <div className="wb-hero-copy">
-          <div className="wb-hero-compact-actions">
-            <InstallApp />
-            {canCheckQbankUpdates && (
-              <button
-                type="button"
-                className="wb-hero-action wb-hero-update"
-                onClick={checkQbankUpdates}
-                disabled={qbankChecking || qbankUpdating}
-              >
-                <svg
-                  className="wb-hero-action-icon"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M7 18h10a4 4 0 0 0 .7-7.94A6 6 0 0 0 6.1 9.5 4.5 4.5 0 0 0 7 18Z" />
-                  <path d="M12 9v6" />
-                  <path d="m9.5 12.5 2.5 2.5 2.5-2.5" />
-                </svg>
-                {qbankChecking ? "检查中…" : "检查更新"}
-              </button>
-            )}
-          </div>
-          <h1 className="h1" style={{ marginTop: 6 }}>
-            {user ? `你好，${user.nickname}` : "欢迎使用"}
-          </h1>
-          <p className="lead" style={{ marginTop: 8, maxWidth: 520 }}>
-            {topics
-              ? `题库共 ${shownTotal} 道题${chapters ? `、${chapters} 个章节` : ""}。从哪开始都行，勾几道就能排一套练习。`
-              : "正在读取题库…"}
-          </p>
-          <div className="wb-hero-meta">
-            {sync?.classCode && (
-              <span className="wb-chip">
-                <span className="wb-chip-dot" aria-hidden="true" />
-                班级 {sync.classCode}
-              </span>
-            )}
-            <button
-              type="button"
-              className="wb-hero-action"
-              onClick={() => navWithTransition(nav, "/settings")}
-            >
-              <span aria-hidden="true">⚙️</span>
-              个人设置
-              <span className="wb-hero-action-go" aria-hidden="true">›</span>
-            </button>
-          </div>
+    <div className={`container wb-page wb-role-${role}`} data-role={role}>
+      <section className="wb-app-hero">
+        <div className="wb-app-kicker">
+          <span className="wb-status-dot" aria-hidden="true" />
+          {copy.kicker}
+          {user && <span className="wb-role-badge">{roleLabel(user)}</span>}
         </div>
-        <div className="wb-hero-figure" aria-hidden="true">∫ f(x) dx</div>
+        <h1>{copy.title}</h1>
+        <p>{copy.lead}</p>
+
+        <div className="wb-hero-actions">
+          {role === ROLE.TEACHER && (
+            <>
+              <button type="button" className="wb-hero-primary" onClick={() => go("/teacher/publish")}>
+                发布题库 <span aria-hidden="true">→</span>
+              </button>
+              <button type="button" className="wb-hero-secondary" onClick={() => go("/teacher/class")}>
+                查看班级
+              </button>
+            </>
+          )}
+          {role === ROLE.ADMIN && (
+            <>
+              <button type="button" className="wb-hero-primary" onClick={() => go("/admin/import")}>
+                进入管理后台 <span aria-hidden="true">→</span>
+              </button>
+              <button type="button" className="wb-hero-secondary" onClick={() => go("/admin/review")}>
+                审核队列
+              </button>
+            </>
+          )}
+          {role === ROLE.STUDENT && (
+            <>
+              <button type="button" className="wb-hero-primary" onClick={() => go("/practice/start")}>
+                开始练习 <span aria-hidden="true">→</span>
+              </button>
+              <button type="button" className="wb-hero-secondary" onClick={() => go("/me")}>
+                学习档案
+              </button>
+            </>
+          )}
+          {role === ROLE.GUEST && (
+            <>
+              <button type="button" className="wb-hero-primary" onClick={() => go("/bank")}>
+                直接看题库 <span aria-hidden="true">→</span>
+              </button>
+              <button type="button" className="wb-hero-secondary" onClick={() => go("/login")}>
+                登录 / 注册
+              </button>
+            </>
+          )}
+        </div>
       </section>
 
-      {error && <div className="callout warn" style={{ marginTop: 16 }}>{error}</div>}
+      {error && <div className="wb-inline-alert" role="alert">{error}</div>}
 
-      <div className={"wb-main wb-main-" + tiles.length}>
-        {tiles.map((tile) => (
-          <button
-            key={tile.title}
-            type="button"
-            className="wb-tile"
-            onClick={() => onTileClick(tile)}
-            onMouseMove={tiltMove}
-            onMouseLeave={tiltLeave}
-            style={{ "--tile-a": tile.a, "--tile-b": tile.b }}
-          >
-            <span className="wb-tile-icon">{tile.icon}</span>
-            <span className="wb-tile-body">
-              <strong>{tile.title}</strong>
-              <span>{tile.desc}</span>
-              {tile.action === "submit" && submitNote && (
-                <span
-                  style={{
-                    marginTop: 6,
-                    fontSize: 12.5,
-                    lineHeight: 1.5,
-                    color: "rgba(255,255,255,.92)",
-                    display: "block",
-                  }}
-                >
-                  {submitNote}
-                </span>
-              )}
-            </span>
-            <span className="wb-tile-go">
-              {tile.action === "submit" ? (submitting ? "提交中…" : "提交 ›") : "进入 ›"}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {user?.role === "student" && myBankCount > 0 && (
-        <div className="wb-mine-row" style={{ marginBottom: 14 }}>
-          <span className="sm dim">你在这台机器上导入过 {myBankCount} 道题 ·</span>
-          <button
-            type="button"
-            className="wb-pill"
-            onClick={() => navWithTransition(nav, "/settings?mybank=1")}
-          >
-            去管理
-          </button>
-        </div>
+      {role === ROLE.STUDENT && (
+        <section className="wb-study-summary" aria-label="学习概览">
+          <div>
+            <span>本地题库</span>
+            <strong>{total || "—"} <small>道</small></strong>
+          </div>
+          <div>
+            <span>知识章节</span>
+            <strong>{chapters || "—"} <small>章</small></strong>
+          </div>
+          <div>
+            <span>云端状态</span>
+            <strong className="is-text">{sync?.classCode ? `班级 ${sync.classCode}` : "已离线可用"}</strong>
+          </div>
+        </section>
       )}
 
-      <div className="wb-mine">
-        <div className="side-title">更多功能</div>
-        <div className="wb-mine-row">
-          {MORE_BUTTONS.map((btn) => (
+      <section className="wb-action-section">
+        <div className="wb-section-head">
+          <div>
+            <span>快捷入口</span>
+            <h2>{role === ROLE.TEACHER ? "教学任务" : role === ROLE.ADMIN ? "运营任务" : "继续学习"}</h2>
+          </div>
+          <small>一步直达</small>
+        </div>
+        <div className="wb-action-grid">
+          {actions.map((action) => (
             <button
-              key={btn.to}
+              key={action.title}
               type="button"
-              className="wb-pill"
-              onClick={() => navWithTransition(nav, btn.to)}
+              className={`wb-action-card ${action.className || ""}`}
+              onClick={() => go(action.to)}
             >
-              <span aria-hidden="true">{btn.icon}</span>
-              {btn.label}
+              <span className="wb-action-icon"><QuickIcon name={action.icon} /></span>
+              <span className="wb-action-copy">
+                <strong>{action.title}</strong>
+                <span>{action.desc}</span>
+              </span>
+              <span className="wb-action-arrow" aria-hidden="true">›</span>
             </button>
           ))}
         </div>
-      </div>
+      </section>
+
+      {role === ROLE.STUDENT && (
+        <section className="wb-tool-section">
+          <div className="wb-section-head">
+            <div>
+              <span>学习工具</span>
+              <h2>随时可用</h2>
+            </div>
+          </div>
+          <div className="wb-tool-grid">
+            {TOOL_LINKS.map((item) => (
+              <button key={item.to} type="button" onClick={() => go(item.to)}>
+                <QuickIcon name={item.icon} />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="wb-utility-row" aria-label="应用工具">
+        <InstallApp />
+        {canCheckQbankUpdates && (
+          <button type="button" onClick={checkQbankUpdates} disabled={qbankChecking || qbankUpdating}>
+            {qbankChecking ? "检查中…" : "检查题库更新"}
+          </button>
+        )}
+        {role === ROLE.STUDENT && (
+          <button type="button" onClick={submit} disabled={submitting}>
+            {submitting ? "提交中…" : "提交给老师"}
+          </button>
+        )}
+        <button type="button" onClick={() => go("/settings")}>设置</button>
+      </section>
+      {submitNote && <div className="wb-submit-note" role="status">{submitNote}</div>}
+      {role === ROLE.STUDENT && myBankCount > 0 && (
+        <button type="button" className="wb-mybank-link" onClick={() => go("/settings?mybank=1")}>
+          本机还有 {myBankCount} 道自己导入的题 <span>管理 ›</span>
+        </button>
+      )}
 
       {qbankUpdate && (
         <Modal
           title="题库有更新"
           onClose={() => { if (!qbankUpdating) setQbankUpdate(null); }}
-          width={460}
+          width={420}
         >
           <p className="sm" style={{ marginTop: 0, color: "var(--ink-2)" }}>
             {qbankUpdateCount > 0
@@ -368,12 +463,7 @@ export default function Workbench() {
               {qbankUpdateGlobalCount > 0 && <div>公共题库：{qbankUpdateGlobalCount} 条</div>}
             </div>
           )}
-          {qbankUpdate.info.needsSwitch && (
-            <p className="xs dim" style={{ marginTop: 12 }}>
-              更新后会把本机题库切换为当前设置中的班级版本。
-            </p>
-          )}
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 20 }}>
+          <div className="wb-modal-actions">
             <button
               type="button"
               className="btn btn-quiet"

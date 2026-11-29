@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gaoshu-mobile-v5'
+const CACHE_NAME = 'gaoshu-mobile-v6'
 const SKIP_WAITING_MESSAGE = 'SKIP_WAITING'
 const ROOT_URL = new URL('./', self.location.href)
 const INDEX_URL = new URL('index.html', ROOT_URL).href

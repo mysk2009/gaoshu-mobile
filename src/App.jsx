@@ -28,6 +28,7 @@ import {
 } from "./lib/store";
 import { useQbankAutoRefresh } from "./lib/useQbankAutoRefresh";
 import { bindGlobal, isOn, setOn as setSoundOn } from "./lib/sound";
+import { ROLE, roleLabel, roleOf } from "./lib/roles";
 import "./styles/seed.css";
 
 const DISCLAIMER_KEY = "gs_disclaimer_ok";
@@ -63,6 +64,90 @@ const NAV_LINKS = [
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
 
+const DOCK_ICONS = {
+  home: (
+    <>
+      <path d="M3.5 10.5 12 3.5l8.5 7" />
+      <path d="M5.5 9.5v10h13v-10M9.5 19.5v-6h5v6" />
+    </>
+  ),
+  bank: (
+    <>
+      <path d="M4 5.5h6.5a2 2 0 0 1 2 2v11a2.5 2.5 0 0 0-2.5-2.5H4z" />
+      <path d="M20 5.5h-4.5a2 2 0 0 0-2 2v11a2.5 2.5 0 0 1 2.5-2.5H20z" />
+    </>
+  ),
+  practice: (
+    <>
+      <path d="M5 3.5h10l4 4v13H5z" />
+      <path d="M15 3.5v4h4M8 12h8M8 16h5" />
+      <path d="m16.2 17.2 1.2 1.2 2.2-2.5" />
+    </>
+  ),
+  profile: (
+    <>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6" />
+    </>
+  ),
+  teacher: (
+    <>
+      <path d="m3 9 9-4 9 4-9 4z" />
+      <path d="M7 11.2V16c2.5 2 7.5 2 10 0v-4.8M21 9v5" />
+    </>
+  ),
+  admin: (
+    <>
+      <path d="M12 3.2 20 6v5.4c0 4.6-3.1 7.8-8 9.4-4.9-1.6-8-4.8-8-9.4V6z" />
+      <path d="M9 12h6M12 9v6" />
+    </>
+  ),
+};
+
+function DockIcon({ name }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {DOCK_ICONS[name]}
+    </svg>
+  );
+}
+
+function MobileDock({ user }) {
+  const role = roleOf(user);
+  const items = role === ROLE.TEACHER
+    ? [
+        { to: "/home", icon: "home", label: "首页", end: true },
+        { to: "/bank", icon: "bank", label: "题库" },
+        { to: "/teacher", icon: "teacher", label: "教学" },
+        { to: "/me", icon: "profile", label: "我的" },
+      ]
+    : role === ROLE.ADMIN
+      ? [
+          { to: "/home", icon: "home", label: "首页", end: true },
+          { to: "/bank", icon: "bank", label: "题库" },
+          { to: "/admin/import", icon: "admin", label: "管理" },
+          { to: "/me", icon: "profile", label: "我的" },
+        ]
+      : [
+          { to: "/home", icon: "home", label: "首页", end: true },
+          { to: "/bank", icon: "bank", label: "题库" },
+          { to: "/practice/start", icon: "practice", label: "练习" },
+          { to: user ? "/me" : "/login", icon: "profile", label: user ? "我的" : "登录" },
+        ];
+
+  return (
+    <nav className="mobile-dock" aria-label="手机端主导航">
+      {items.map((item) => (
+        <NavLink key={item.label} to={item.to} end={item.end} className="mobile-dock-link">
+          <DockIcon name={item.icon} />
+          <span>{item.label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 function Header({ user, authReady, soundOn, onToggleSound }) {
   const loc = useLocation();
   const [navOpen, setNavOpen] = useState(false);
@@ -84,7 +169,10 @@ function Header({ user, authReady, soundOn, onToggleSound }) {
       <div className="masthead-inner">
         <NavLink to="/home" className="brand" title="回首页">
           <span className="brand-mark" aria-hidden="true">∫</span>
-          <span className="brand-name">大学数学学科题目推荐系统</span>
+          <span className="brand-name">
+            <span className="brand-name-wide">大学数学学科题目推荐系统</span>
+            <span className="brand-name-compact">高数题库</span>
+          </span>
           <span className="brand-sub">同济八版 · 上册</span>
         </NavLink>
         <nav className="nav">
@@ -123,7 +211,10 @@ function Header({ user, authReady, soundOn, onToggleSound }) {
           {!authReady ? (
             <span className="btn btn-sm btn-quiet auth-action" aria-live="polite">正在恢复…</span>
           ) : user ? (
-            <NavLink to="/me" className="btn btn-sm btn-quiet auth-action">{user.nickname}</NavLink>
+            <NavLink to="/me" className="btn btn-sm btn-quiet auth-action">
+              <span className="header-role">{roleLabel(user)}</span>
+              <span className="header-user-name">{user.nickname}</span>
+            </NavLink>
           ) : (
             <NavLink to="/login" className="btn btn-sm btn-quiet auth-action" aria-label="登录 / 注册">
               <span className="auth-label-wide">登录 / 注册</span>
@@ -548,10 +639,6 @@ export default function App() {
     <Ctx.Provider value={ctx}>
       <OverlapAudit />
       <div className="shell">
-      <div className="p-aurora-spin" aria-hidden="true" />
-      <div className="p-bg-grid" aria-hidden="true" />
-      <div className="p-motes" aria-hidden="true" />
-      <div className="p-cursor-glow" aria-hidden="true" />
         <Header user={user} authReady={authReady} soundOn={soundOn} onToggleSound={toggleSound} />
         <SeedBanner status={seedStatus} onRetry={retrySeed} retrying={seedRetryBusy} />
         <main className="page">
@@ -604,6 +691,7 @@ export default function App() {
             <span style={{ marginLeft: "auto" }}>V1.9 · 2026-11-25</span>
           </div>
         </footer>
+        <MobileDock user={user} />
       </div>
 
       {toastMsg && <div className="toast">{toastMsg}</div>}

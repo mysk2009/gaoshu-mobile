@@ -1404,7 +1404,7 @@ function LegacyTeacher() {
   if (authExpired || expired) {
     return <AuthExpiredNotice detail="教师登录态已经过期，请重新登录后查看班级。" />;
   }
-  if (!user || (user.role !== "teacher" && !getAdminToken())) {
+  if (!user || (user.role !== "teacher" && user.role !== "admin" && !getAdminToken())) {
     return (
       <div className="container-narrow" style={{ textAlign: "center" }}>
         <div className="label">教师</div>
@@ -2107,7 +2107,7 @@ export default function Teacher({ section = "" } = {}) {
   if (authExpired) {
     return <AuthExpiredNotice detail="教师登录态已经过期，请重新登录后查看班级。" />;
   }
-  if (!user || (user.role !== "teacher" && !getAdminToken())) {
+  if (!user || (user.role !== "teacher" && user.role !== "admin" && !getAdminToken())) {
     return (
       <div className="container-narrow" style={{ textAlign: "center" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>

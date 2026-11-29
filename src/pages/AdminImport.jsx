@@ -841,6 +841,7 @@ export default function AdminImport({ mode = "teacher", onDone, onClose }) {
   // 老师只有「导入 / 审批 / 改自己班的题库」三项权限；
   // 改管理员口令、建教师账号属于管理员专属，老师看不到。
   const isTeacherView = user?.role === "teacher";
+  const isAdminView = user?.role === "admin";
   const nav = useNavigate();
   const exitAdmin = () => {
     clearAdminToken();
@@ -881,7 +882,7 @@ export default function AdminImport({ mode = "teacher", onDone, onClose }) {
   const [token, setToken] = useState(getAdminToken());
   const adminUnlocked = Boolean(token.trim());
   const canOperate = Boolean(token.trim()) || Boolean(
-    user?.token && (isTeacherView || isStudentMode),
+    user?.token && (isTeacherView || isAdminView || isStudentMode),
   );
   const persistedRef = useRef(null);
   if (persistedRef.current == null) {
