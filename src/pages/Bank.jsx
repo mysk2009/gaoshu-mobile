@@ -480,6 +480,7 @@ export default function Bank() {
   const qbankUpdateText = qbankUpdateInfo?.classCount > 0 && qbankUpdateInfo?.globalCount > 0
     ? `题库有更新（班级 ${qbankUpdateInfo.classCount} 处 · 题库 ${qbankUpdateInfo.globalCount} 处）`
     : `题库有更新（${qbankUpdateInfo?.count || 0} 处）`;
+  const checkingUpdates = refreshingBank || qbankUpdating;
 
   return (
     <div className="bank-page">
@@ -492,13 +493,22 @@ export default function Bank() {
                 <h1 className="h1 h1-hero">筛出要练的题</h1>
                 <button
                   type="button"
-                  className="btn bank-check-update"
+                  className={`bank-check-update${checkingUpdates ? " is-busy" : ""}`}
                   onClick={checkBankUpdates}
-                  disabled={refreshingBank || qbankUpdating}
+                  disabled={checkingUpdates}
+                  aria-busy={checkingUpdates}
                   title={qbankUpdateInfo?.hasUpdate ? qbankUpdateText : "检查题库与学习资料更新"}
                 >
-                  <span aria-hidden="true">↻</span>
-                  {refreshingBank || qbankUpdating ? "检查中…" : "检查更新"}
+                  <span className="bank-check-update-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+                      strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 11.5a8 8 0 1 1-2.4-5.6" />
+                      <path d="M20 4v7h-7" />
+                    </svg>
+                  </span>
+                  <span className="bank-check-update-label">
+                    {checkingUpdates ? "检查中…" : "检查更新"}
+                  </span>
                 </button>
               </div>
               <p className="lead" style={{ marginTop: 8, maxWidth: 440 }}>

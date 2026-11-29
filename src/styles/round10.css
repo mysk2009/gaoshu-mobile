@@ -178,3 +178,525 @@
     margin-bottom: calc(var(--books-actionbar-height) + 24px) !important;
   }
 }
+
+/* ==========================================================================
+   Round 11B: quiet atmospheric backgrounds and restrained motion.
+   ========================================================================== */
+
+:root {
+  --r11b-ease: cubic-bezier(.22, .61, .36, 1);
+  --r11b-surface: rgba(255, 254, 252, .94);
+  --r11b-line: rgba(42, 72, 94, .11);
+  --r11b-shadow: 0 1px 2px rgba(25, 48, 67, .035),
+    0 12px 28px -20px rgba(25, 48, 67, .24);
+}
+
+/* Remove the old dot screens and animated full-page decoration. The page now
+   has only one static diagonal wash and two very soft radial glows. */
+.shell {
+  background-color: #F6F8FA !important;
+  background-image:
+    radial-gradient(760px 460px at 94% -7%, rgba(72, 124, 154, .085), transparent 72%),
+    radial-gradient(640px 440px at -12% 54%, rgba(178, 149, 101, .055), transparent 74%),
+    linear-gradient(145deg, #F8FAFC 0%, #F4F7FA 48%, #FBF9F5 100%) !important;
+  background-repeat: no-repeat !important;
+  background-size: auto !important;
+  background-attachment: scroll !important;
+}
+
+.shell::before,
+.shell::after,
+.p-aurora-spin,
+.p-motes,
+.p-bg-grid,
+.p-cursor-glow,
+.p-conic {
+  display: none !important;
+  filter: none !important;
+  animation: none !important;
+}
+
+/* Home: keep the proven dark hero, but give it a calmer depth and a quieter
+   page-entry rhythm. */
+.wb-app-hero {
+  background:
+    radial-gradient(360px 230px at 101% 4%, rgba(255, 255, 255, .14), transparent 70%),
+    radial-gradient(300px 220px at 5% 112%, rgba(112, 181, 173, .16), transparent 72%),
+    linear-gradient(145deg, #234E6C 0%, #2C617F 52%, #1B405B 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .13),
+    0 16px 34px -22px rgba(24, 57, 80, .58) !important;
+}
+
+.wb-app-hero::after {
+  color: rgba(255, 255, 255, .065) !important;
+}
+
+.wb-action-card {
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    background-color 140ms ease !important;
+}
+
+.wb-action-card:hover {
+  transform: translateY(-1px) !important;
+  border-color: rgba(43, 91, 132, .2) !important;
+  box-shadow: var(--r11b-shadow) !important;
+}
+
+.wb-action-card:active {
+  transform: translateY(0) scale(.992) !important;
+}
+
+/* Question bank: a compact, light hero rather than a photographic band; the
+   rest of the page becomes a sequence of deliberately weighted surfaces. */
+.bank-page .hero-band {
+  min-height: 0 !important;
+  height: auto !important;
+  margin-inline: 0 !important;
+  padding: 28px 20px 26px !important;
+  overflow: hidden;
+  border: 1px solid rgba(41, 74, 99, .1) !important;
+  border-radius: 18px !important;
+  background:
+    radial-gradient(360px 220px at 100% 0%, rgba(58, 115, 148, .11), transparent 72%),
+    radial-gradient(280px 190px at 0% 100%, rgba(183, 151, 99, .07), transparent 74%),
+    linear-gradient(135deg, #F7FAFD 0%, #F1F6FA 52%, #FBF8F3 100%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .9),
+    0 12px 28px -22px rgba(30, 61, 84, .3) !important;
+}
+
+.bank-page .hero-band::before {
+  inset: 20px auto 20px 0 !important;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: linear-gradient(180deg, #336D92, #6CA5A5 58%, #B79B67) !important;
+  opacity: .9;
+}
+
+.bank-page .hero-band::after {
+  display: none !important;
+}
+
+.bank-hero-copy {
+  width: 100%;
+  min-width: 0;
+}
+
+.bank-title-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+
+.bank-title-row .h1 {
+  flex: 1 1 auto;
+  font-size: clamp(24px, 7vw, 28px) !important;
+  line-height: 1.2 !important;
+}
+
+.bank-check-update {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-width: 0;
+  width: auto;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 11px !important;
+  border: 1px solid var(--line-2) !important;
+  border-radius: 9px !important;
+  color: var(--ink-3) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 12.5px !important;
+  font-weight: 600;
+  line-height: 1 !important;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 120ms ease;
+}
+
+.bank-check-update:hover:not(:disabled) {
+  border-color: #bcc7cf !important;
+  background: rgba(36, 87, 94, .06) !important;
+}
+
+.bank-check-update:active:not(:disabled) {
+  background: rgba(36, 87, 94, .1) !important;
+  transform: translateY(1px);
+}
+
+.bank-check-update:focus-visible {
+  outline: 2px solid rgba(36, 87, 94, .45);
+  outline-offset: 2px;
+}
+
+.bank-check-update:disabled {
+  cursor: wait;
+}
+
+.bank-check-update-icon {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.bank-check-update-icon svg {
+  display: block;
+  width: 14px !important;
+  height: 14px !important;
+  max-width: 14px;
+  max-height: 14px;
+  flex: none;
+}
+
+.bank-check-update-label {
+  display: block;
+  white-space: nowrap;
+}
+
+.bank-check-update.is-busy .bank-check-update-icon {
+  animation: bank-check-update-spin 800ms linear infinite;
+}
+
+@keyframes bank-check-update-spin {
+  to { transform: rotate(360deg); }
+}
+
+.bank-page .hero-band .label {
+  color: #52718A;
+  letter-spacing: .12em;
+}
+
+.bank-page .hero-band .lead {
+  max-width: 100% !important;
+  color: #53677A !important;
+  line-height: 1.65;
+}
+
+.bank-page .page-sheet {
+  margin-top: 12px !important;
+  border-radius: 20px 20px 0 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.bank-page .bank-sheet-inner {
+  padding-top: 0 !important;
+}
+
+.bank-page .layout-bank > .side {
+  padding: 16px !important;
+  border: 1px solid var(--r11b-line) !important;
+  border-radius: 16px !important;
+  background: rgba(255, 254, 252, .82) !important;
+  box-shadow: var(--r11b-shadow) !important;
+}
+
+.bank-page .side-tree-panel,
+.bank-page .side-filter-panel {
+  padding: 0 !important;
+}
+
+/* Mobile chapter + difficulty filters, search and sort read as one panel. */
+.bank-mobile-filters {
+  position: relative;
+  z-index: 2;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px !important;
+  margin: 0 0 -1px !important;
+  padding: 6px 6px 0 !important;
+  border: 1px solid var(--r11b-line);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  background: rgba(255, 254, 252, .78);
+  box-shadow: 0 1px 2px rgba(25, 48, 67, .025);
+}
+
+.bank-filter-trigger {
+  min-height: 40px !important;
+  height: 40px !important;
+  padding: 0 12px !important;
+  border: 1px solid transparent !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: #455B6E !important;
+  font-size: 13px !important;
+  font-weight: 650 !important;
+  text-align: left;
+}
+
+.bank-filter-trigger:hover,
+.bank-filter-trigger.is-active {
+  border-color: rgba(51, 104, 154, .15) !important;
+  background: rgba(237, 244, 249, .82) !important;
+  color: var(--accent-deep) !important;
+}
+
+.bank-filter-chevron {
+  flex: 0 0 auto;
+  color: #7A8D9E;
+}
+
+.bank-toolbar {
+  position: relative;
+  z-index: 1;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  padding: 10px 12px 12px !important;
+  border: 1px solid var(--r11b-line) !important;
+  border-top: 0 !important;
+  border-radius: 0 0 16px 16px !important;
+  background: rgba(255, 254, 252, .9) !important;
+  box-shadow: var(--r11b-shadow) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.bank-toolbar .input {
+  grid-column: 1 / -1;
+  width: 100% !important;
+  max-width: none !important;
+  height: 44px !important;
+  min-width: 0;
+  border-color: rgba(42, 72, 94, .13) !important;
+  border-radius: 11px !important;
+  background: #FFFFFF !important;
+}
+
+.bank-toolbar .sel-sort,
+.bank-toolbar .sel-size {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 42px !important;
+  border-color: rgba(42, 72, 94, .13) !important;
+  border-radius: 10px !important;
+  background-color: #FFFFFF !important;
+}
+
+.bank-selection {
+  margin-top: 10px !important;
+  padding: 12px 14px !important;
+  border: 1px solid rgba(42, 72, 94, .085) !important;
+  border-radius: 14px !important;
+  background: rgba(255, 254, 252, .62) !important;
+  box-shadow: none !important;
+}
+
+/* Difficulty distribution gets a real surface and its own internal spacing. */
+.bank-hist {
+  margin-top: 12px !important;
+  max-width: none !important;
+  padding: 14px 16px 12px !important;
+  border: 1px solid var(--r11b-line) !important;
+  border-radius: 16px !important;
+  background: rgba(255, 254, 252, .82) !important;
+  box-shadow: var(--r11b-shadow) !important;
+}
+
+.bank-hist > div:first-child {
+  align-items: flex-start !important;
+  flex-wrap: wrap !important;
+  gap: 3px 9px !important;
+  margin-bottom: 7px !important;
+}
+
+.bank-hist .hist {
+  margin-top: 6px;
+}
+
+.qlist {
+  gap: 12px !important;
+  margin-top: 14px !important;
+  border-top: 0 !important;
+}
+
+.bank-page .qlist > div {
+  min-width: 0;
+}
+
+.bank-page .qlist .qcard {
+  border-color: rgba(42, 72, 94, .1) !important;
+  border-radius: 15px !important;
+  background: #FFFEFC !important;
+  box-shadow: var(--r11b-shadow) !important;
+  transition:
+    transform 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease !important;
+}
+
+.bank-page .qlist .qcard:hover,
+.bank-page .qlist .qcard:focus-within {
+  transform: translateY(-1px) !important;
+  border-color: rgba(51, 104, 154, .22) !important;
+  box-shadow:
+    0 2px 5px rgba(25, 48, 67, .045),
+    0 16px 32px -24px rgba(31, 68, 104, .4) !important;
+}
+
+.bank-page .qlist .qcard:active {
+  transform: translateY(0) scale(.996) !important;
+}
+
+@keyframes r11b-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes r11b-card-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (max-width: 820px) {
+  .wb-page > :is(
+    .wb-app-hero,
+    .wb-study-summary,
+    .wb-action-section,
+    .wb-tool-section,
+    .wb-utility-row
+  ) {
+    animation: r11b-reveal 220ms var(--r11b-ease) both !important;
+  }
+
+  .wb-page > .wb-app-hero { animation-delay: 0ms !important; }
+  .wb-page > .wb-study-summary { animation-delay: 45ms !important; }
+  .wb-page > .wb-action-section { animation-delay: 90ms !important; }
+  .wb-page > .wb-tool-section { animation-delay: 135ms !important; }
+  .wb-page > .wb-utility-row { animation-delay: 180ms !important; }
+
+  .bank-page .bank-hero-frame {
+    animation: r11b-reveal 220ms var(--r11b-ease) both !important;
+  }
+
+  .bank-page .layout-bank > section > .bank-mobile-filters {
+    animation: r11b-reveal 220ms 45ms var(--r11b-ease) both !important;
+  }
+
+  .bank-page .layout-bank > section > .bank-toolbar {
+    animation: r11b-reveal 220ms 90ms var(--r11b-ease) both !important;
+  }
+
+  .bank-page .layout-bank > section > .bank-selection {
+    animation: r11b-reveal 220ms 135ms var(--r11b-ease) both !important;
+  }
+
+  .bank-page .layout-bank > section > .bank-hist {
+    animation: r11b-reveal 220ms 180ms var(--r11b-ease) both !important;
+  }
+
+  .bank-page .qlist > div:nth-child(-n + 8) .qcard {
+    animation: r11b-card-reveal 200ms var(--r11b-ease) both !important;
+  }
+
+  .bank-page .qlist > div:nth-child(1) .qcard { animation-delay: 200ms !important; }
+  .bank-page .qlist > div:nth-child(2) .qcard { animation-delay: 240ms !important; }
+  .bank-page .qlist > div:nth-child(3) .qcard { animation-delay: 280ms !important; }
+  .bank-page .qlist > div:nth-child(4) .qcard { animation-delay: 320ms !important; }
+  .bank-page .qlist > div:nth-child(5) .qcard { animation-delay: 360ms !important; }
+  .bank-page .qlist > div:nth-child(6) .qcard { animation-delay: 400ms !important; }
+  .bank-page .qlist > div:nth-child(7) .qcard { animation-delay: 440ms !important; }
+  .bank-page .qlist > div:nth-child(8) .qcard { animation-delay: 480ms !important; }
+}
+
+@media (max-width: 360px) {
+  .bank-page .hero-band {
+    padding-right: 16px !important;
+    padding-left: 16px !important;
+  }
+
+  .bank-title-row {
+    flex-wrap: nowrap !important;
+  }
+
+  .bank-check-update {
+    width: auto;
+  }
+
+  .bank-toolbar,
+  .bank-selection,
+  .bank-hist {
+    padding-right: 12px !important;
+    padding-left: 12px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .wb-app-hero,
+  .wb-study-summary,
+  .wb-action-section,
+  .wb-tool-section,
+  .wb-utility-row,
+  .bank-page .bank-hero-frame,
+  .bank-mobile-filters,
+  .bank-toolbar,
+  .bank-selection,
+  .bank-hist,
+  .qcard {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* Keep the reduced-motion override at the same specificity as the staggered
+   reveal rules above. A universal rule alone cannot beat a more specific
+   !important animation declaration. */
+@media (prefers-reduced-motion: reduce) {
+  .wb-page > :is(
+    .wb-app-hero,
+    .wb-study-summary,
+    .wb-action-section,
+    .wb-tool-section,
+    .wb-utility-row
+  ),
+  .bank-page .bank-hero-frame,
+  .bank-page .layout-bank > section > :is(
+    .bank-mobile-filters,
+    .bank-toolbar,
+    .bank-selection,
+    .bank-hist
+  ),
+  .bank-page .qlist > div:nth-child(-n + 8) .qcard {
+    animation: none !important;
+    transform: none !important;
+  }
+}
