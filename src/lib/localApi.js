@@ -704,7 +704,25 @@ async function createLocalTeacher(nickname, password, adminToken) {
   if (name.length < 2) throw new Error("昵称至少两个字");
   if (String(password || "").length < 4) throw new Error("密码至少四位");
   const users = await localUsers();
-  if (users.some((user) => user.nickname === name)) throw new Error("这个昵称已经注册");
+  const existingIndex = users.findIndex((user) => user.nickname === name);
+  if (existingIndex >= 0) {
+    const existing = users[existingIndex];
+    const previousRole = existing.role || "student";
+    const promoted = previousRole !== "teacher";
+    if (promoted) {
+      users[existingIndex] = { ...existing, role: "teacher" };
+      await storeArray(USERS_KEY, users);
+    }
+    return {
+      user_id: existing.user_id,
+      nickname: existing.nickname,
+      role: "teacher",
+      token: `local-token-${existing.user_id}`,
+      existing: true,
+      promoted,
+      previous_role: previousRole,
+    };
+  }
   const user = {
     user_id: `local-teacher-${Date.now()}`,
     nickname: name,
