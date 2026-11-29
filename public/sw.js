@@ -1,4 +1,5 @@
-const CACHE_NAME = 'gaoshu-mobile-v6'
+const CACHE_NAME = 'gaoshu-mobile-v7'
+const CACHE_PREFIX = 'gaoshu-mobile-'
 const SKIP_WAITING_MESSAGE = 'SKIP_WAITING'
 const ROOT_URL = new URL('./', self.location.href)
 const INDEX_URL = new URL('index.html', ROOT_URL).href
@@ -97,7 +98,11 @@ async function prepareInstallCache() {
   }
 }
 
-async function networkFirst(request, cacheKey = request, fallbackOnErrorStatus = false) {
+async function networkFirst(
+  request,
+  cacheKey = request,
+  { fallbackOnErrorStatus = false, fallbackOnNetworkError = true } = {},
+) {
   try {
     const networkRequest = new Request(request, { cache: 'no-store' })
     const response = await fetch(networkRequest)
@@ -112,6 +117,7 @@ async function networkFirst(request, cacheKey = request, fallbackOnErrorStatus =
 
     return response
   } catch {
+    if (!fallbackOnNetworkError) return Response.error()
     const cached = await caches.match(cacheKey)
     return cached || Response.error()
   }
@@ -148,7 +154,7 @@ self.addEventListener('activate', (event) => {
           const cacheNames = await caches.keys()
           await Promise.allSettled(
             cacheNames
-              .filter((name) => name !== CACHE_NAME)
+              .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
               .map((name) => caches.delete(name)),
           )
         } catch (error) {
@@ -157,7 +163,7 @@ self.addEventListener('activate', (event) => {
       })()
       await Promise.allSettled([
         self.clients.claim(),
-        settleWithin(cleanup, 1000),
+        cleanup,
       ])
     })(),
   )
@@ -177,7 +183,10 @@ self.addEventListener('fetch', (event) => {
   if (requestUrl.origin !== self.location.origin) return
 
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, INDEX_URL, true))
+    event.respondWith(networkFirst(request, INDEX_URL, {
+      fallbackOnErrorStatus: false,
+      fallbackOnNetworkError: false,
+    }))
     return
   }
 

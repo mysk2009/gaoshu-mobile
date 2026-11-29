@@ -7,6 +7,7 @@ import Markdown from "../components/Markdown";
 import Hint from "../components/Hint";
 import DifficultyBar from "../components/DifficultyBar";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
+import { InstallAppLauncher as MobileAppEntry } from "../components/InstallApp";
 
 function Curve({ curve = [] }) {
   const width = 600;
@@ -322,6 +323,8 @@ export default function Profile() {
 
       <div className="side-title">近 30 天做题量</div>
       <Curve curve={profile.curve} />
+
+      <MobileAppEntry className="btn btn-sm btn-quiet profile-install-entry" />
     </div>
   );
 }
