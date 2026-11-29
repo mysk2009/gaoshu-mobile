@@ -700,3 +700,43 @@
     transform: none !important;
   }
 }
+
+
+/* FIX: hero 里的装饰 SVG 是 inline 元素，没有尺寸约束会把父容器撑爆
+   （实测撑到 1359px，视口才 620px）。改成绝对定位，不参与父元素高度计算。 */
+.wb-app-hero > svg,
+.bank-page .hero-band > svg {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+}
+
+.wb-app-hero,
+.bank-page .hero-band {
+  position: relative;
+  overflow: hidden;
+}
+
+.wb-app-hero > *:not(svg),
+.bank-page .hero-band > *:not(svg) {
+  position: relative;
+  z-index: 1;
+}
+
+/* FIX: 免责声明弹窗在宽屏下位置错乱，恢复居中 */
+.modal-mask {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.modal-mask > .modal {
+  margin: auto !important;
+  max-height: calc(100vh - 32px) !important;
+  overflow-y: auto !important;
+}
