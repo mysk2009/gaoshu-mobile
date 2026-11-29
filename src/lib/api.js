@@ -474,6 +474,8 @@ export const adminReports = (rid, token) =>
   post(`/api/admin/reports/${rid}/handled`, {}, adminTokenHeaders(token));
 export const createTeacher = (nickname, password, token) =>
   post("/api/admin/teachers", { nickname, password }, adminTokenHeaders(token));
+export const promoteTeacher = (nickname, token) =>
+  post("/api/admin/teachers/promote", { nickname }, adminTokenHeaders(token));
 export const bulkUpdate = (payload, token) =>
   post("/api/admin/bulk_update", payload, adminTokenHeaders(token));
 export const autotag = (payload, token, llm = null) =>

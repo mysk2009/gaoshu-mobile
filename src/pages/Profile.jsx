@@ -180,6 +180,9 @@ export default function Profile() {
   const countText = (value) => (
     Number.isInteger(value) ? value.toLocaleString("zh-CN") : "—"
   );
+  const overallRate = Number.isFinite(profile?.overall?.correct_rate)
+    ? Math.round(profile.overall.correct_rate * 100)
+    : null;
   const hasTopicToggle = sortedTopics.length > 5;
   const visibleTopics = topicsExpanded ? sortedTopics : sortedTopics.slice(0, 5);
 
@@ -228,9 +231,7 @@ export default function Profile() {
         </div>
         <div>
           <div className="stat-value num">
-            {profile.overall.correct_rate === null
-              ? "—"
-              : `${Math.round(profile.overall.correct_rate * 100)}%`}
+            {overallRate === null ? "—" : `${overallRate}%`}
           </div>
           <div className="stat-label">总正确率</div>
         </div>
@@ -263,7 +264,17 @@ export default function Profile() {
         )}
       </div>
       <div id="profile-mastery-list" style={{ marginTop: 8 }}>
-        {visibleTopics.map((topic) => (
+        {visibleTopics.map((topic) => {
+          const masteryRate = Number.isFinite(topic.mastery)
+            ? Math.round(topic.mastery * 100)
+            : 0;
+          const masteryText = Number.isFinite(topic.mastery)
+            ? topic.mastery.toFixed(2)
+            : "—";
+          const mastery7d = Number.isFinite(topic.mastery_7d)
+            ? topic.mastery_7d.toFixed(2)
+            : "—";
+          return (
           <div className="mastery-row" key={topic.kp}>
             <span className="sm mastery-name" style={{ display: "flex", alignItems: "center", gap: 6 }}>
               {topic.kp}
@@ -272,21 +283,22 @@ export default function Profile() {
             <span className="mastery-track">
               <span
                 className={`mastery-fill ${weakest?.kp === topic.kp ? "weak" : ""}`}
-                style={{ width: `${Math.round(topic.mastery * 100)}%` }}
+                style={{ width: `${masteryRate}%` }}
               />
             </span>
             <span className="sm num dim mastery-value">
-              掌握度 {topic.mastery.toFixed(2)}
+              掌握度 {masteryText}
             </span>
             <span className="mastery-meta">
-              半衰期 {topic.half_life_days} 天 · 7 天后约 {topic.mastery_7d.toFixed(2)} · {
-                topic.mastery_last_days === null
-                  ? "还没做过"
-                  : `上次练习 ${topic.mastery_last_days} 天前`
+              半衰期 {topic.half_life_days} 天 · 7 天后约 {mastery7d} · {
+                Number.isFinite(topic.mastery_last_days)
+                  ? `上次练习 ${topic.mastery_last_days} 天前`
+                  : "还没做过"
               }
             </span>
           </div>
-        ))}
+          );
+        })}
         {sortedTopics.length === 0 && (
           <div className="dim sm">还没有掌握度：做一套诊断卷就有了。</div>
         )}
@@ -298,8 +310,16 @@ export default function Profile() {
       <div style={{ marginTop: 8 }}>
         {[0, 1, 2, 3, 4, 5].map((level) => {
           const row = (profile.by_level || []).find((item) => item.level === level);
+          const rate = Number.isFinite(row?.correct_rate)
+            ? Math.round(row.correct_rate * 100)
+            : null;
           return (
-            <div className="mastery-row" key={level}>
+            <div
+              className="mastery-row profile-level-row"
+              data-level={level}
+              data-correct-rate={row?.correct_rate ?? ""}
+              key={level}
+            >
               <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <DifficultyBar level={level} />
               </span>
@@ -307,12 +327,12 @@ export default function Profile() {
                 <span
                   className="mastery-fill"
                   style={{
-                    width: `${row && row.correct_rate !== null ? Math.round(row.correct_rate * 100) : 0}%`,
+                    width: `${rate ?? 0}%`,
                   }}
                 />
               </span>
               <span className="sm num dim" style={{ textAlign: "right" }}>
-                {row && row.correct_rate !== null ? `${Math.round(row.correct_rate * 100)}%` : "—"}
+                {rate === null ? "—" : `${rate}%`}
               </span>
             </div>
           );

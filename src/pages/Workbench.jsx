@@ -370,6 +370,13 @@ export default function Workbench() {
 
       {error && <div className="wb-inline-alert" role="alert">{error}</div>}
 
+      {accountRole === ROLE.STUDENT && (
+        <div className="wb-account-role-note" role="status">
+          <span>当前账号是学生账号。教师账号需要管理员在管理页创建。</span>
+          <button type="button" onClick={() => go("/admin")}>去管理员页升级</button>
+        </div>
+      )}
+
       {role === ROLE.STUDENT && (
         <section className="wb-study-summary" aria-label="学习概览">
           <div>

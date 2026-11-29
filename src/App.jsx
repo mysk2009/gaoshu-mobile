@@ -18,6 +18,7 @@ import AdminPublish from "./pages/AdminPublish";
 import AdminReview from "./pages/AdminReview";
 import AdminToken from "./pages/AdminToken";
 import AdminTeacherNew from "./pages/AdminTeacherNew";
+import AdminUsers from "./pages/AdminUsers";
 import AdminQuestionNew from "./pages/AdminQuestionNew";
 import Modal from "./components/Modal";
 import AdminGate from "./components/AdminGate";
@@ -226,7 +227,7 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
           </div>
         </nav>
         <div className="masthead-actions">
-          <div className="header-role-switch" role="group" aria-label="学生和老师入口">
+          <div className="header-role-switch" role="group" aria-label="学生、老师和管理员入口">
             <NavLink
               to="/home"
               className={viewRole === ROLE.STUDENT ? "is-active" : ""}
@@ -245,6 +246,14 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
               }}
             >
               老师
+            </NavLink>
+            <NavLink
+              to="/admin"
+              className={({ isActive }) => `header-admin-entry${isActive ? " is-active" : ""}`}
+              aria-label="管理员入口"
+              title="管理员入口（需要口令）"
+            >
+              管理员
             </NavLink>
           </div>
           {!authReady ? (
@@ -314,7 +323,7 @@ export default function App() {
       setAdminInput("");
       setAdminErr("");
       setAdminOpen(false);
-      nav("/admin/import");
+      nav("/admin");
       toast("管理员模式已开");
     } catch (e) {
       setAdminErr(e && e.message ? e.message : "口令不对");
@@ -827,6 +836,7 @@ export default function App() {
             <Route path="/teacher/reports" element={<Teacher section="reports" />} />
             <Route path="/teacher/publish" element={<Teacher section="publish" />} />
             <Route path="/teacher/roster" element={<Teacher section="roster" />} />
+            <Route path="/admin" element={<AdminGate><AdminUsers /></AdminGate>} />
             <Route path="/admin/import" element={<AdminGate><AdminImport /></AdminGate>} />
             <Route path="/admin/publish" element={<AdminGate adminOnly><AdminPublish /></AdminGate>} />
             <Route path="/admin/review" element={<AdminGate><AdminReview /></AdminGate>} />
@@ -854,7 +864,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 // 已经在管理员模式：直接进运营页，不再二次要口令；退出走运营页里的「退出管理员」
-                if (adminOn) { nav("/admin/import"); return; }
+                if (adminOn) { nav("/admin"); return; }
                 setAdminInput("");
                 setAdminErr("");
                 setAdminOpen(true);

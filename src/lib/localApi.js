@@ -721,6 +721,36 @@ async function createLocalTeacher(nickname, password, adminToken) {
   };
 }
 
+async function promoteLocalTeacher(nickname, adminToken) {
+  if (!text(adminToken)) throw new Error("需要管理员口令");
+  const name = text(nickname);
+  if (!name) throw new Error("请输入要升级的账号昵称");
+  const users = await localUsers();
+  const index = users.findIndex((user) => user.nickname === name);
+  if (index < 0) throw new Error("没有找到这个昵称对应的账号");
+  const current = users[index];
+  const before = {
+    user_id: current.user_id,
+    nickname: current.nickname,
+    role: current.role || "student",
+  };
+  const next = { ...current, role: "teacher" };
+  if (before.role !== "teacher") {
+    users[index] = next;
+    await storeArray(USERS_KEY, users);
+  }
+  return {
+    ok: true,
+    changed: before.role !== "teacher",
+    before,
+    after: {
+      user_id: next.user_id,
+      nickname: next.nickname,
+      role: next.role,
+    },
+  };
+}
+
 async function loginLocalUser(nickname, password) {
   const name = text(nickname);
   const passwordHash = await sha256(password);
@@ -1205,6 +1235,12 @@ async function localRequest(path, options = {}) {
     return createLocalTeacher(
       body.nickname,
       body.password,
+      options.headers?.["X-Admin-Token"],
+    );
+  }
+  if (pathname === "/api/admin/teachers/promote") {
+    return promoteLocalTeacher(
+      body.nickname,
       options.headers?.["X-Admin-Token"],
     );
   }

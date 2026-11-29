@@ -323,15 +323,21 @@ const localDataSource = {
     const right = visibleAttempts.filter(
       (attempt) => attempt.result === 'right',
     ).length
-    const byLevel = {}
+    const byLevel = Array.from({ length: 6 }, (_, level) => ({
+      level,
+      done: 0,
+      right: 0,
+      correct_rate: null,
+    }))
     const topics = []
     const topicMap = {}
     for (const attempt of visibleAttempts) {
       const question = questionMap.get(attempt.question_id)
       const level = Number(question?.level)
-      if (!byLevel[level]) byLevel[level] = { level, done: 0, right: 0 }
-      byLevel[level].done += 1
-      if (attempt.result === 'right') byLevel[level].right += 1
+      if (Number.isInteger(level) && level >= 0 && level < byLevel.length) {
+        byLevel[level].done += 1
+        if (attempt.result === 'right') byLevel[level].right += 1
+      }
       if (!question?.kp_main) continue
       if (!topicMap[question.kp_main]) {
         topicMap[question.kp_main] = {
@@ -354,6 +360,11 @@ const localDataSource = {
         ? pythonRound(topic.right / topic.attempts, 4)
         : null
     }
+    for (const item of byLevel) {
+      item.correct_rate = item.done
+        ? pythonRound(item.right / item.done, 4)
+        : null
+    }
     const done = visibleAttempts.length
     return {
       overall: {
@@ -362,7 +373,7 @@ const localDataSource = {
         correct_rate: done ? pythonRound(right / done, 4) : null,
       },
       topics,
-      by_level: Object.values(byLevel),
+      by_level: byLevel,
     }
   },
 
