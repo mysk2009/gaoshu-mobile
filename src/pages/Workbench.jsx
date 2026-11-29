@@ -10,7 +10,6 @@ import { submitToTeacher } from "../lib/qbankSubmit";
 import { navWithTransition } from "../lib/transition";
 import { ROLE, roleLabel, roleOf } from "../lib/roles";
 import Modal from "../components/Modal";
-import InstallApp from "../components/InstallApp";
 
 const STUDENT_ACTIONS = [
   {
@@ -426,7 +425,6 @@ export default function Workbench() {
       )}
 
       <section className="wb-utility-row" aria-label="应用工具">
-        <InstallApp />
         {canCheckQbankUpdates && (
           <button type="button" onClick={checkQbankUpdates} disabled={qbankChecking || qbankUpdating}>
             {qbankChecking ? "检查中…" : "检查题库更新"}

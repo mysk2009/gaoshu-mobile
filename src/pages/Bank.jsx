@@ -16,7 +16,6 @@ import Formula from "../components/Formula";
 import QuestionImages from "../components/QuestionImages";
 import SolutionModal from "../components/SolutionModal";
 import Modal from "../components/Modal";
-import InstallApp from "../components/InstallApp";
 import MobileBankFilters from "../components/MobileBankFilters";
 import { formatSource } from "../lib/source";
 import {
@@ -521,7 +520,6 @@ export default function Bank() {
         </section>
         <div className="bleed-inner bank-actions-frame">
           <div className="bank-actions bank-actions-primary">
-            <InstallApp />
             <button
               type="button"
               className="btn"

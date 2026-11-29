@@ -26,14 +26,18 @@ export default function Hint({ text, label = "说明" }) {
     <span ref={boxRef} style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
       <button
         type="button"
+        className="hint-trigger"
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         style={{
-          width: 16, height: 16, marginLeft: 6, padding: 0, lineHeight: "14px",
-          borderRadius: "50%", border: "1px solid var(--line-2)",
-          background: "var(--paper)", color: "var(--ink-3)",
-          fontSize: 11, cursor: "pointer", flex: "0 0 auto",
+          marginLeft: 6,
+          borderRadius: "50%",
+          border: "1px solid var(--line-2)",
+          background: "var(--paper)",
+          color: "var(--ink-3)",
+          cursor: "pointer",
+          flex: "0 0 auto",
         }}
       >
         ?

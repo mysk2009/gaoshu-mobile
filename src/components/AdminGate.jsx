@@ -100,7 +100,7 @@ export default function AdminGate({ children, adminOnly = false }) {
         <div className="loading">正在校验已保存的口令…</div>
       ) : (
         <>
-      <div style={{ display: "flex", gap: 8, marginTop: 24, maxWidth: 460 }}>
+      <div className="admin-gate-form" style={{ display: "flex", gap: 8, marginTop: 24, maxWidth: 460 }}>
         <input
           className="input" type="password" placeholder="管理员口令" value={input}
           autoComplete="new-password"

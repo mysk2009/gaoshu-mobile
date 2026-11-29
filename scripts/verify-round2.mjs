@@ -172,7 +172,11 @@ const chrome = spawn(
   chromePath,
   [
     "--headless=new",
+    "--no-sandbox",
     "--disable-gpu",
+    "--disable-software-rasterizer",
+    "--disable-dev-shm-usage",
+    "--disable-gpu-compositing",
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-extensions",

@@ -1,0 +1,555 @@
+/* Round 3: file-static texture, one-shot motion, generous mobile spacing. */
+
+.global-install-banner,
+.global-install-inner,
+.install-entry {
+  min-width: 0;
+}
+
+.global-install-banner {
+  display: none;
+}
+
+.install-entry {
+  display: block;
+}
+
+.install-app-button {
+  display: grid !important;
+  width: 100%;
+  min-width: 0;
+  min-height: 62px;
+  padding: 10px 16px !important;
+  border: 1px solid rgba(43, 91, 132, .16);
+  border-radius: 15px;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  color: var(--app-ink);
+  text-align: left;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, .99), rgba(247, 250, 249, .98));
+  box-shadow:
+    0 10px 24px rgba(36, 79, 114, .16),
+    inset 0 1px 0 rgba(255, 255, 255, .9);
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.install-app-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(145deg, #386e97, #244f72);
+}
+
+.install-app-icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.install-app-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.install-app-copy strong {
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.install-app-copy small {
+  overflow: hidden;
+  color: var(--app-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.install-app-arrow {
+  color: var(--app-accent);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.wb-utility-row .install-entry {
+  display: none !important;
+}
+
+.guide-install-panel {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid var(--app-line);
+  border-radius: 18px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, .98), rgba(248, 250, 248, .96));
+  box-shadow: 0 8px 24px rgba(36, 79, 114, .08);
+}
+
+.guide-install-heading > span {
+  color: var(--app-accent);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .08em;
+}
+
+.guide-install-heading h2 {
+  margin: 4px 0 0;
+  color: var(--app-ink);
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.guide-install-heading p {
+  margin: 7px 0 0;
+  color: var(--app-ink-3);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.guide-install-grid {
+  display: grid;
+  margin-top: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.guide-install-method {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--app-line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .86);
+}
+
+.guide-install-method.is-wide {
+  grid-column: 1 / -1;
+}
+
+.guide-install-method-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.guide-install-badge {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--app-accent);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.guide-install-method h3 {
+  margin: 0;
+  color: var(--app-ink);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.guide-install-method-head p {
+  margin: 2px 0 0;
+  color: var(--app-ink-3);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.guide-install-method ol {
+  margin: 13px 0 0;
+  padding-left: 22px;
+  color: var(--app-ink-2);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.guide-install-method li + li {
+  margin-top: 5px;
+}
+
+.guide-install-url {
+  display: block;
+  margin-top: 12px;
+  padding: 11px 12px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--app-line);
+  border-radius: 10px;
+  color: var(--app-accent-deep);
+  background: #f4f7f6;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.guide-install-note {
+  margin: 10px 0 0;
+  color: var(--app-ink-3);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.install-guide {
+  padding: 2px 0;
+}
+
+.install-guide-step {
+  padding: 14px !important;
+}
+
+.install-wechat-alert {
+  padding: 16px !important;
+}
+
+.install-url-row input {
+  min-height: 44px !important;
+  padding: 8px 12px !important;
+  line-height: 1.45 !important;
+}
+
+@media (max-width: 720px) {
+  body.has-global-install .page {
+    padding-top: 88px !important;
+  }
+
+  .global-install-banner {
+    position: fixed;
+    top: calc(56px + env(safe-area-inset-top));
+    right: 0;
+    left: 0;
+    z-index: 58;
+    display: block;
+    pointer-events: none;
+  }
+
+  .global-install-inner {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 7px 14px;
+  }
+
+  .global-install-inner .install-entry {
+    pointer-events: auto;
+  }
+
+  .page {
+    background: transparent !important;
+  }
+
+  .shell {
+    background-color: #f3f5f2 !important;
+    background-image:
+      linear-gradient(rgba(43, 91, 132, .032) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(43, 91, 132, .032) 1px, transparent 1px),
+      radial-gradient(560px 380px at 100% -8%, rgba(188, 205, 211, .28), transparent 72%),
+      linear-gradient(180deg, #f7f9f6 0%, #eff3f0 58%, #f7f5f0 100%) !important;
+    background-size: 20px 20px, 20px 20px, 100% 100%, 100% 100% !important;
+    background-attachment: scroll !important;
+  }
+
+  .wb-app-hero {
+    background:
+      linear-gradient(132deg, #365f7e 0%, #2b5b84 48%, #214b6d 100%) !important;
+    box-shadow:
+      0 14px 32px rgba(36, 79, 114, .18),
+      inset 0 1px 0 rgba(255, 255, 255, .12);
+  }
+
+  .wb-app-hero::before {
+    position: absolute;
+    inset: 0;
+    content: "";
+    opacity: .34;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .06) 1px, transparent 1px);
+    background-size: 22px 22px;
+    pointer-events: none;
+  }
+
+  .wb-app-hero > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .wb-action-card,
+  .wb-tool-grid button,
+  .wb-study-summary,
+  .panel,
+  .card,
+  .state-card,
+  .question-card,
+  .qcard,
+  .settings-hub-card,
+  .guide-install-method {
+    background-color: #fff;
+    background-image: linear-gradient(155deg, #fff 0%, #fbfcfa 100%);
+  }
+
+  .panel,
+  .card,
+  .state-card,
+  .question-card,
+  .qcard,
+  .settings-hub-card {
+    padding: 16px 14px !important;
+  }
+
+  .wb-action-card {
+    padding: 14px 14px !important;
+  }
+
+  .wb-study-summary > div {
+    padding: 13px 12px !important;
+  }
+
+  .wb-tool-grid button {
+    min-height: 72px;
+    padding: 10px 6px !important;
+    line-height: 1.35;
+  }
+
+  .btn {
+    min-height: 42px !important;
+    height: auto !important;
+    padding: 10px 14px !important;
+    line-height: 1.35 !important;
+  }
+
+  .btn-sm {
+    min-height: 36px !important;
+    height: auto !important;
+    padding: 8px 12px !important;
+    line-height: 1.35 !important;
+  }
+
+  .modal-close {
+    width: 40px !important;
+    height: 40px !important;
+    padding: 8px !important;
+    line-height: 1 !important;
+  }
+
+  .hint-trigger {
+    display: inline-grid !important;
+    width: 32px !important;
+    height: 32px !important;
+    padding: 7px !important;
+    place-items: center;
+    font-size: 13px !important;
+    line-height: 1 !important;
+  }
+
+  .selection-clear {
+    min-height: 36px;
+    padding: 6px 10px !important;
+    line-height: 1.35;
+  }
+
+  .hist-col {
+    padding: 10px 3px !important;
+  }
+
+  .qcard-favorite {
+    display: inline-grid !important;
+    width: 44px !important;
+    height: 44px !important;
+    padding: 12px !important;
+    place-items: center;
+    line-height: 1 !important;
+  }
+
+  .admin-gate-form {
+    display: grid !important;
+    width: 100%;
+    max-width: 100% !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .admin-gate-form .input {
+    min-width: 0;
+  }
+
+  .admin-gate-form .btn {
+    min-width: 72px;
+    white-space: nowrap;
+  }
+
+  .chip,
+  .tag,
+  .badge,
+  .wb-pill {
+    min-height: 30px;
+    padding: 6px 10px !important;
+    line-height: 1.35 !important;
+  }
+
+  .mobile-dock-link {
+    padding: 6px 4px !important;
+    line-height: 1.3;
+  }
+
+  .difficulty-preset,
+  .bank-filter-option,
+  .bank-level-options button,
+  .bank-filter-trigger {
+    padding: 8px 9px !important;
+    line-height: 1.4 !important;
+  }
+
+  .table th,
+  .table td {
+    padding: 10px 12px !important;
+    line-height: 1.55;
+  }
+
+  .input,
+  .textarea,
+  select {
+    padding: 10px 12px !important;
+    line-height: 1.45 !important;
+  }
+
+  .install-app-button {
+    height: auto !important;
+    min-height: 72px;
+    padding: 12px 16px !important;
+  }
+
+  .install-app-copy small {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .install-app-button:active,
+  .btn:active:not(:disabled),
+  .wb-action-card:active,
+  .wb-tool-grid button:active {
+    transform: translateY(1px) scale(.992);
+  }
+
+  .install-app-button,
+  .btn,
+  .wb-action-card,
+  .wb-tool-grid button,
+  .mobile-dock-link {
+    transition:
+      transform 120ms ease,
+      background-color 140ms ease,
+      border-color 140ms ease !important;
+  }
+
+  .guide-install-panel {
+    margin-top: 20px;
+    padding: 17px 14px;
+    border-radius: 16px;
+  }
+
+  .guide-install-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guide-install-method.is-wide {
+    grid-column: auto;
+  }
+
+  .install-url-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .install-url-row .btn {
+    width: 100%;
+  }
+
+  .p-ripple,
+  .p-aurora-spin,
+  .p-cursor-glow,
+  .p-bg-grid,
+  .p-motes,
+  .p-conic,
+  .wb-hero-figure,
+  .skeleton-block,
+  .loading::after,
+  .dim-loading::after,
+  .import-ai-spinner {
+    animation: none !important;
+  }
+
+  ::view-transition-old(root) {
+    animation: round3-vt-out 150ms ease both !important;
+  }
+
+  ::view-transition-new(root) {
+    animation: round3-vt-in 180ms ease both !important;
+  }
+}
+
+@keyframes round3-vt-out {
+  to { opacity: 0; }
+}
+
+@keyframes round3-vt-in {
+  from { opacity: 0; }
+}
+
+@keyframes round3-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: no-preference) {
+  .page > .container,
+  .page > .container-narrow,
+  .page > .bleed-inner,
+  .page > .page-sheet {
+    animation: round3-rise 180ms cubic-bezier(.22, .61, .36, 1) both !important;
+  }
+
+  .wb-app-hero {
+    animation: round3-rise 180ms cubic-bezier(.22, .61, .36, 1) both !important;
+  }
+
+  .global-install-banner {
+    animation: round3-rise 180ms cubic-bezier(.22, .61, .36, 1) both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+
+  .global-install-banner,
+  .page > .container,
+  .page > .container-narrow,
+  .page > .bleed-inner,
+  .page > .page-sheet,
+  .wb-app-hero {
+    animation: none !important;
+    transform: none !important;
+  }
+}
