@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import * as api from "../lib/api";
 import { getAdminToken, setAdminToken, subscribeAdmin } from "../lib/store";
 import { useApp } from "../App";
@@ -8,7 +9,7 @@ import { useApp } from "../App";
  * 口令不是"填了就算"，要打一次只读接口验过才放行（错的当场打回）。
  */
 export default function AdminGate({ children, adminOnly = false }) {
-  const { toast } = useApp();
+  const { toast, user } = useApp();
   const [token, setToken] = useState(getAdminToken());
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -67,10 +68,25 @@ export default function AdminGate({ children, adminOnly = false }) {
     }
   };
 
-  void adminOnly;
-
-  // 管理员口令是运营功能的唯一门槛。登录角色只决定普通界面，
-  // 学生、教师和管理员账号都不能绕过口令直接进入管理功能。
+  // 老师本人可以直接进（后端只放行「导入 / 审批 / 改自己班的题库」，
+  // 全局推题和全局下架仍然只认管理员口令，老师拿不到这条路）
+  if (user?.role === "teacher") {
+    if (!adminOnly) return children;
+    return (
+      <div className="container-narrow" style={{ paddingTop: "12vh" }}>
+        <div className="label">运营</div>
+        <h1 className="h1" style={{ marginTop: 6 }}>这一页只有管理员能进</h1>
+        <p className="lead" style={{ marginTop: 8, maxWidth: 460 }}>
+          导入题目、审批题目在「导入题库」和「审核队列」里都能用。
+          更换管理员口令、新建教师账号属于管理员操作。
+        </p>
+        <div style={{ display: "flex", gap: 8, marginTop: 24 }}>
+          <Link className="btn btn-primary" to="/admin/import">去导入题库</Link>
+          <Link className="btn btn-quiet" to="/teacher">回教师页</Link>
+        </div>
+      </div>
+    );
+  }
   if (token && checked) return children;
 
   return (
@@ -99,7 +115,7 @@ export default function AdminGate({ children, adminOnly = false }) {
         </div>
       )}
       <p className="dim xs" style={{ marginTop: 16, maxWidth: 460 }}>
-        学生和教师的日常学习功能无需管理员口令；进入「运营」功能必须先验证口令。
+        学生不需要口令：题库、练习、档案、导出都是公开的，只有「运营」要口令。
       </p>
         </>
       )}
