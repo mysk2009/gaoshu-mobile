@@ -11,6 +11,12 @@ import {
   isCloudTeacherToken,
   loginCloudTeacher,
 } from "./teacherCloud.js";
+import {
+  cloudAdminAddress,
+  createCloudTeacherAccount,
+  disableCloudTeacherAccount,
+  listCloudTeacherAccounts,
+} from "./teacherAdmin.js";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const AUTH_EXPIRED_MESSAGE = "登录已失效，请重新登录";
@@ -498,10 +504,14 @@ export const adminReview = (payload, token) =>
   post("/api/admin/review", payload, adminTokenHeaders(token));
 export const adminReports = (rid, token) =>
   post(`/api/admin/reports/${rid}/handled`, {}, adminTokenHeaders(token));
-export const createTeacher = (nickname, password, token) =>
-  post("/api/admin/teachers", { nickname, password }, adminTokenHeaders(token));
-export const promoteTeacher = (nickname, token) =>
-  post("/api/admin/teachers/promote", { nickname }, adminTokenHeaders(token));
+export const listTeacherAccounts = (adminSecret) =>
+  listCloudTeacherAccounts(cloudAdminAddress(), adminSecret);
+export const createCloudTeacher = (nickname, password, adminSecret) =>
+  createCloudTeacherAccount(cloudAdminAddress(), adminSecret, nickname, password);
+// 保留旧导出名，调用方升级时不会误落到本地建号接口。
+export const createTeacher = createCloudTeacher;
+export const disableCloudTeacher = (id, adminSecret) =>
+  disableCloudTeacherAccount(cloudAdminAddress(), adminSecret, id);
 export const bulkUpdate = (payload, token) =>
   post("/api/admin/bulk_update", payload, adminTokenHeaders(token));
 export const autotag = (payload, token, llm = null) =>

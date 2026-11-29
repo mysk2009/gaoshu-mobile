@@ -10,6 +10,7 @@ const SYNC_LAST_KEY = "gs_sync_last_result";
 const CLOUD_BOARD_KEY = "gs_cloud_board";
 const CLOUD_SYNC_LAST_KEY = "gs_cloud_sync_last";
 const CLOUD_TEACHER_AUTH_KEY = "gs_cloud_teacher_auth";
+const CLOUD_ADMIN_SECRET_KEY = "gs_cloud_admin_secret";
 // 顶栏「学生 / 老师」选的是视图，不是账号角色；只在本机记住上次的选择。
 const VIEW_ROLE_KEY = "gs_view_role";
 export const CLOUD_TEACHER_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -155,6 +156,16 @@ export const getAdminToken = () => readSession(ADMIN_KEY, "");
 export const setAdminToken = (t) => { writeSession(ADMIN_KEY, t); notifyAdmin(); };
 export const clearAdminToken = () => { writeSession(ADMIN_KEY, ""); notifyAdmin(); };
 
+// 云端管理员口令单独保存，供教师账号管理页复用；与本机运营页口令互不影响。
+export const getCloudAdminSecret = () => {
+  const value = read(CLOUD_ADMIN_SECRET_KEY, "");
+  return typeof value === "string" ? value : "";
+};
+export const setCloudAdminSecret = (value) => {
+  write(CLOUD_ADMIN_SECRET_KEY, String(value || "").trim());
+};
+export const clearCloudAdminSecret = () => write(CLOUD_ADMIN_SECRET_KEY, null);
+
 export const maskKey = (k) => (!k ? "" : k.length > 7 ? `${k.slice(0, 4)}••••${k.slice(-2)}` : "••••");
 
 // 练习单：一串题目 id + 当前下标 + 题数
@@ -287,6 +298,7 @@ export function clearAllLocal() {
     CLOUD_BOARD_KEY,
     CLOUD_SYNC_LAST_KEY,
     CLOUD_TEACHER_AUTH_KEY,
+    CLOUD_ADMIN_SECRET_KEY,
     VIEW_ROLE_KEY,
   ].forEach((k) => {
     mem.delete(k);
