@@ -22,6 +22,7 @@ import AdminUsers from "./pages/AdminUsers";
 import AdminQuestionNew from "./pages/AdminQuestionNew";
 import Modal from "./components/Modal";
 import AdminGate from "./components/AdminGate";
+import TeacherGate from "./components/TeacherGate";
 import SeedBanner from "./components/SeedBanner";
 import OverlapAudit from "./components/OverlapAudit";
 import * as api from "./lib/api";
@@ -837,7 +838,7 @@ export default function App() {
             <Route path="/teacher/publish" element={<Teacher section="publish" />} />
             <Route path="/teacher/roster" element={<Teacher section="roster" />} />
             <Route path="/admin" element={<AdminGate><AdminUsers /></AdminGate>} />
-            <Route path="/admin/import" element={<AdminGate><AdminImport /></AdminGate>} />
+            <Route path="/admin/import" element={<TeacherGate><AdminImport /></TeacherGate>} />
             <Route path="/admin/publish" element={<AdminGate adminOnly><AdminPublish /></AdminGate>} />
             <Route path="/admin/review" element={<AdminGate><AdminReview /></AdminGate>} />
             <Route path="/admin/token" element={<AdminGate adminOnly><AdminToken /></AdminGate>} />
