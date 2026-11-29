@@ -1,4 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import React, {
+  createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState,
+} from "react";
 import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Bank from "./pages/Bank";
 import Workbench from "./pages/Workbench";
@@ -137,7 +139,7 @@ function MobileDock({ user }) {
         ];
 
   return (
-    <nav className="mobile-dock" aria-label="手机端主导航">
+    <nav className="mobile-dock" aria-label="手机端主导航" data-page-chrome="bottom">
       {items.map((item) => (
         <NavLink key={item.label} to={item.to} end={item.end} className="mobile-dock-link">
           <DockIcon name={item.icon} />
@@ -165,7 +167,7 @@ function Header({ user, authReady, soundOn, onToggleSound }) {
   }, [navOpen]);
 
   return (
-    <header className="masthead">
+    <header className="masthead" data-page-chrome="top">
       <div className="masthead-inner">
         <NavLink to="/home" className="brand" title="回首页">
           <span className="brand-mark" aria-hidden="true">∫</span>
@@ -276,6 +278,48 @@ export default function App() {
   const [adminInput, setAdminInput] = useState("");
   const nav = useNavigate();
   const loc = useLocation();
+
+  useLayoutEffect(() => {
+    const header = document.querySelector(".masthead");
+    const mobileQuery = window.matchMedia("(max-width: 820px)");
+    let frame = 0;
+
+    const sync = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const mobile = mobileQuery.matches;
+        const headerHeight = mobile
+          ? Math.ceil(header?.getBoundingClientRect().height || 0)
+          : 0;
+        document.documentElement.style.setProperty(
+          "--gs-fixed-header-height",
+          `${headerHeight}px`,
+        );
+        document.documentElement.classList.toggle("gs-mobile-fixed-header", mobile);
+        if (header) {
+          if (mobile) header.dataset.fixedInViewport = "true";
+          else delete header.dataset.fixedInViewport;
+        }
+      });
+    };
+
+    const observer = typeof ResizeObserver === "function" && header
+      ? new ResizeObserver(sync)
+      : null;
+    observer?.observe(header);
+    window.addEventListener("resize", sync);
+    window.visualViewport?.addEventListener("resize", sync);
+    mobileQuery.addEventListener?.("change", sync);
+    sync();
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize", sync);
+      window.visualViewport?.removeEventListener("resize", sync);
+      mobileQuery.removeEventListener?.("change", sync);
+    };
+  }, []);
 
   const clientStateSnapshot = useCallback((nextUser) => ({
     user: nextUser ?? null,

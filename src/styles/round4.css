@@ -1,0 +1,86 @@
+/* Round 4: one measured page chrome layer on phones. */
+
+@media (max-width: 820px) {
+  html {
+    --gs-fixed-header-height: 0px;
+  }
+
+  .masthead {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .masthead-inner {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box;
+  }
+
+  .page {
+    box-sizing: border-box;
+    padding-top: var(--gs-fixed-header-height) !important;
+  }
+
+  .seed-banner {
+    margin-top: var(--gs-fixed-header-height) !important;
+  }
+
+  .bank-page {
+    margin-top: 0 !important;
+  }
+
+  .hero-band,
+  .practice-page .hero-band,
+  .profile-page .hero-band,
+  .bank-page .hero-band,
+  .practice-card {
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  .hero-band,
+  .practice-page .hero-band,
+  .profile-page .hero-band {
+    padding: 20px 16px 16px !important;
+  }
+
+  .profile-page .hero-band {
+    padding-bottom: 0 !important;
+  }
+
+  .bank-page .hero-band {
+    padding: 20px 0 16px !important;
+  }
+
+  .hero-band > :last-child {
+    margin-bottom: 0 !important;
+  }
+
+  .install-manual-action {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 10px;
+  }
+
+  .install-manual-action .btn {
+    width: auto;
+    min-width: 0;
+  }
+
+  .books-head,
+  .books-actionbar,
+  .books-page .books-head,
+  .books-page .books-actionbar,
+  .roster-list-table thead th,
+  .answer-submit-dock {
+    position: static !important;
+    top: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+  }
+}

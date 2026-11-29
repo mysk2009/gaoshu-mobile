@@ -7,6 +7,7 @@ import Markdown from "../components/Markdown";
 import Hint from "../components/Hint";
 import DifficultyBar from "../components/DifficultyBar";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
+import { InstallAppLauncher } from "../components/InstallApp";
 
 function Curve({ curve = [] }) {
   const width = 600;
@@ -149,6 +150,9 @@ export default function Profile() {
         <Link to="/login" className="btn btn-primary btn-lg" style={{ marginTop: 24 }}>
           登录 / 注册
         </Link>
+        <div className="install-manual-action">
+          <InstallAppLauncher />
+        </div>
       </div>
     );
   }
@@ -193,6 +197,9 @@ export default function Profile() {
         <p className="lead" style={{ marginTop: 10, minHeight: 28 }}>
           {summaryText ? <Markdown text={summaryText} /> : "还没有画像文字。"}
         </p>
+      </div>
+      <div className="install-manual-action">
+        <InstallAppLauncher />
       </div>
 
       <div className="book-entry-row">

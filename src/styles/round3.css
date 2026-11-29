@@ -1,13 +1,7 @@
 /* Round 3: file-static texture, one-shot motion, generous mobile spacing. */
 
-.global-install-banner,
-.global-install-inner,
 .install-entry {
   min-width: 0;
-}
-
-.global-install-banner {
-  display: none;
 }
 
 .install-entry {
@@ -219,31 +213,6 @@
 }
 
 @media (max-width: 720px) {
-  body.has-global-install .page {
-    padding-top: 88px !important;
-  }
-
-  .global-install-banner {
-    position: fixed;
-    top: calc(56px + env(safe-area-inset-top));
-    right: 0;
-    left: 0;
-    z-index: 58;
-    display: block;
-    pointer-events: none;
-  }
-
-  .global-install-inner {
-    width: 100%;
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 7px 14px;
-  }
-
-  .global-install-inner .install-entry {
-    pointer-events: auto;
-  }
-
   .page {
     background: transparent !important;
   }
@@ -528,9 +497,6 @@
     animation: round3-rise 180ms cubic-bezier(.22, .61, .36, 1) both !important;
   }
 
-  .global-install-banner {
-    animation: round3-rise 180ms cubic-bezier(.22, .61, .36, 1) both;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -543,7 +509,6 @@
     transition-duration: .01ms !important;
   }
 
-  .global-install-banner,
   .page > .container,
   .page > .container-narrow,
   .page > .bleed-inner,

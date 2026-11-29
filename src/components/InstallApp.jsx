@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import Modal from "./Modal";
 
-function isStandaloneMode() {
+const INSTALL_DISMISS_KEY = "gs_install_prompt_dismissed";
+
+export function isStandaloneMode() {
   return window.matchMedia?.("(display-mode: standalone)").matches
     || window.navigator.standalone === true;
 }
@@ -35,11 +37,11 @@ function detectEnvironment() {
   };
 }
 
-export default function InstallApp() {
+export default function InstallApp({ open = false, mode = "entry", onClose } = {}) {
   const [promptEvent, setPromptEvent] = useState(null);
   const [visible, setVisible] = useState(false);
   const [environment, setEnvironment] = useState(null);
-  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(Boolean(open));
   const [copyState, setCopyState] = useState("idle");
 
   useEffect(() => {
@@ -77,7 +79,13 @@ export default function InstallApp() {
     };
   }, []);
 
-  if (!visible || !environment) return null;
+  useEffect(() => {
+    if (!open) return;
+    setCopyState("idle");
+    setGuideOpen(true);
+  }, [open]);
+
+  if (!environment || !visible) return null;
 
   const currentUrl = window.location.href;
   const hasPrompt = Boolean(
@@ -87,6 +95,16 @@ export default function InstallApp() {
   const openGuide = () => {
     setCopyState("idle");
     setGuideOpen(true);
+  };
+
+  const closeGuide = () => {
+    try {
+      localStorage.setItem(INSTALL_DISMISS_KEY, "1");
+    } catch (e) {
+      // Privacy modes may block storage; the dialog still closes.
+    }
+    setGuideOpen(false);
+    onClose?.();
   };
 
   const install = async () => {
@@ -145,9 +163,12 @@ export default function InstallApp() {
           ? "安装到 iPhone"
           : "安装到手机";
 
+  const showEntry = mode === "entry";
+
   return (
     <>
-      <div className="install-entry">
+      {showEntry && (
+        <div className="install-entry">
         <button
           type="button"
           className="install-app-button"
@@ -174,13 +195,15 @@ export default function InstallApp() {
           </span>
           <span className="install-app-arrow" aria-hidden="true">→</span>
         </button>
-      </div>
+        </div>
+      )}
 
       {guideOpen && (
         <Modal
           title={guideTitle}
-          onClose={() => setGuideOpen(false)}
+          onClose={closeGuide}
           width={440}
+          className="install-guide-modal"
         >
           {environment.blocked ? (
             <div className="install-guide install-wechat-guide">
@@ -287,6 +310,47 @@ export default function InstallApp() {
           )}
         </Modal>
       )}
+    </>
+  );
+}
+
+export function InstallAppLauncher({
+  className = "btn btn-sm btn-quiet",
+  label = "安装到手机",
+} = {}) {
+  const [open, setOpen] = useState(false);
+  const [installed, setInstalled] = useState(() => isStandaloneMode());
+
+  useEffect(() => {
+    const media = window.matchMedia?.("(display-mode: standalone)");
+    const sync = () => setInstalled(isStandaloneMode());
+    const onInstalled = () => setInstalled(true);
+    window.addEventListener("appinstalled", onInstalled);
+    media?.addEventListener?.("change", sync);
+    sync();
+    return () => {
+      window.removeEventListener("appinstalled", onInstalled);
+      media?.removeEventListener?.("change", sync);
+    };
+  }, []);
+
+  if (installed) return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        className={className}
+        data-install-entry="manual"
+        onClick={() => setOpen(true)}
+      >
+        {label}
+      </button>
+      <InstallApp
+        open={open}
+        mode="dialog"
+        onClose={() => setOpen(false)}
+      />
     </>
   );
 }
