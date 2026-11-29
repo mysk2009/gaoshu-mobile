@@ -67,6 +67,7 @@ export default function Profile() {
   const [bookCounts, setBookCounts] = useState({ wrong: null, favorite: null });
   const [tick, setTick] = useState(0);
   const [topicsExpanded, setTopicsExpanded] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveBusy, setArchiveBusy] = useState("");
   const [archiveStatus, setArchiveStatus] = useState("");
   const [archiveFallback, setArchiveFallback] = useState("");
@@ -283,45 +284,6 @@ export default function Profile() {
         </p>
       </div>
 
-      <div
-        className="notice"
-        style={{
-          marginTop: 18,
-          display: "grid",
-          gap: 12,
-          borderLeftColor: "var(--accent)",
-        }}
-      >
-        <div>
-          <strong>换设备？把学习档案带过去</strong>
-          <div className="sm dim" style={{ marginTop: 5, lineHeight: 1.7 }}>
-            下载 JSON，或在手机上复制到剪贴板。档案含账号恢复信息，请只保存在自己的设备上；不含题库。
-          </div>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={downloadArchive}
-            disabled={Boolean(archiveBusy)}
-          >
-            {archiveBusy === "download" ? "正在打包…" : "导出我的档案"}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={copyArchive}
-            disabled={Boolean(archiveBusy)}
-          >
-            {archiveBusy === "copy" ? "正在复制…" : "复制到剪贴板"}
-          </button>
-          <Link className="btn btn-quiet" to="/settings">
-            去设置导入
-          </Link>
-        </div>
-        {archiveStatus && <span className="xs dim" role="status">{archiveStatus}</span>}
-      </div>
-
       <div className="book-entry-row">
         <button
           type="button"
@@ -468,6 +430,56 @@ export default function Profile() {
       <Curve curve={profile.curve} />
 
       <MobileAppEntry className="btn btn-sm btn-quiet profile-install-entry" />
+
+      <div className="profile-archive-section">
+        <button
+          type="button"
+          className="btn btn-quiet profile-archive-toggle"
+          aria-expanded={archiveOpen}
+          aria-controls="profile-archive-panel"
+          onClick={() => setArchiveOpen((open) => !open)}
+        >
+          {archiveOpen ? "收起换设备／备份档案" : "换设备／备份档案"}
+          <span aria-hidden="true">{archiveOpen ? " ▴" : " ▾"}</span>
+        </button>
+        {archiveOpen && (
+          <div
+            id="profile-archive-panel"
+            className="notice profile-archive-panel"
+            role="region"
+            aria-label="换设备与备份档案"
+          >
+            <div>
+              <strong>换设备？把学习档案带过去</strong>
+              <div className="sm dim" style={{ marginTop: 5, lineHeight: 1.7 }}>
+                下载 JSON，或在手机上复制到剪贴板。档案含账号恢复信息，请只保存在自己的设备上；不含题库。
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={downloadArchive}
+                disabled={Boolean(archiveBusy)}
+              >
+                {archiveBusy === "download" ? "正在打包…" : "导出我的档案"}
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={copyArchive}
+                disabled={Boolean(archiveBusy)}
+              >
+                {archiveBusy === "copy" ? "正在复制…" : "复制到剪贴板"}
+              </button>
+              <Link className="btn btn-quiet" to="/settings">
+                去设置导入
+              </Link>
+            </div>
+            {archiveStatus && <span className="xs dim" role="status">{archiveStatus}</span>}
+          </div>
+        )}
+      </div>
 
       {archiveFallback && (
         <Modal title="手动复制档案" onClose={() => setArchiveFallback("")} width={720}>
