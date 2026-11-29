@@ -694,6 +694,33 @@ async function createLocalUser(nickname, password, classCode = "") {
   };
 }
 
+/**
+ * 本地模式下新建教师账号。管理员页会带 X-Admin-Token；
+ * 管理员口令在本地由 AdminGate 校验，这里只拒绝完全没有口令的调用。
+ */
+async function createLocalTeacher(nickname, password, adminToken) {
+  if (!text(adminToken)) throw new Error("需要管理员口令");
+  const name = text(nickname);
+  if (name.length < 2) throw new Error("昵称至少两个字");
+  if (String(password || "").length < 4) throw new Error("密码至少四位");
+  const users = await localUsers();
+  if (users.some((user) => user.nickname === name)) throw new Error("这个昵称已经注册");
+  const user = {
+    user_id: `local-teacher-${Date.now()}`,
+    nickname: name,
+    role: "teacher",
+    class_code: null,
+    password_hash: await sha256(password),
+  };
+  await storeArray(USERS_KEY, [...users, user]);
+  return {
+    user_id: user.user_id,
+    nickname: user.nickname,
+    role: user.role,
+    token: `local-token-${user.user_id}`,
+  };
+}
+
 async function loginLocalUser(nickname, password) {
   const name = text(nickname);
   const passwordHash = await sha256(password);
@@ -1173,6 +1200,13 @@ async function localRequest(path, options = {}) {
   if (pathname === "/api/admin/rejected") return { items: [], total: 0 };
   if (pathname === "/api/admin/seed/retry") {
     return { state: "done", total: await countQuestions(), ok: await countQuestions() };
+  }
+  if (pathname === "/api/admin/teachers") {
+    return createLocalTeacher(
+      body.nickname,
+      body.password,
+      options.headers?.["X-Admin-Token"],
+    );
   }
   if (pathname === "/api/teacher/cloud_warmup") return { ok: true, local: true };
   if (pathname === "/api/teacher/classes") {

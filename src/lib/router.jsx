@@ -28,18 +28,6 @@ function hashRoute() {
   return parseRoute(value.slice(1));
 }
 
-function makeServerPathSafe() {
-  if (typeof window === "undefined") return;
-  const pathname = window.location.pathname || "/";
-  if (pathname === "/" || pathname === "/index.html") return;
-  const legacyRoute = `${pathname}${window.location.search || ""}`;
-  window.history.replaceState(
-    window.history.state,
-    "",
-    `/#${legacyRoute}`,
-  );
-}
-
 function normalizePathname(value) {
   const pathname = String(value || "/");
   return pathname.startsWith("/") ? pathname : `/${pathname}`;
@@ -49,7 +37,6 @@ function locationFromWindow() {
   if (typeof window === "undefined") {
     return { pathname: "/", search: "", hash: "", state: null, key: "server" };
   }
-  makeServerPathSafe();
   const route = hashRoute() || parseRoute(
     window.location.pathname === "/index.html"
       ? "/"
@@ -85,7 +72,7 @@ function resolveTarget(to, current) {
 
 function routeHref(to, current) {
   const target = resolveTarget(to, current);
-  return `#${target.pathname}${target.search}${target.hash}`;
+  return `${target.pathname}${target.search}${target.hash}`;
 }
 
 export function BrowserRouter({ children }) {

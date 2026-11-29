@@ -9,6 +9,8 @@ const SYNC_DEVICE_KEY = "gs_sync_device_uuid";
 const SYNC_LAST_KEY = "gs_sync_last_result";
 const CLOUD_BOARD_KEY = "gs_cloud_board";
 const CLOUD_SYNC_LAST_KEY = "gs_cloud_sync_last";
+// 顶栏「学生 / 老师」选的是视图，不是账号角色；只在本机记住上次的选择。
+const VIEW_ROLE_KEY = "gs_view_role";
 
 // 隐私模式 / 配额满时，localStorage 会抛异常：用内存兜住"本次会话可用"
 const mem = new Map();
@@ -36,6 +38,11 @@ function write(key, value) {
 
 export const getUser = () => read(USER_KEY, null);
 export const setUser = (u) => write(USER_KEY, u);
+export const getViewRole = () => {
+  const value = read(VIEW_ROLE_KEY, "");
+  return typeof value === "string" ? value : "";
+};
+export const setViewRole = (role) => write(VIEW_ROLE_KEY, role || null);
 export const clearUser = () => {
   write(USER_KEY, null);
   notifyClientState();
@@ -238,7 +245,7 @@ export function getSyncDeviceUuid() {
 }
 
 export function clearAllLocal() {
-  [USER_KEY, LLM_KEY, ADMIN_KEY, SET_KEY, CLOUD_BOARD_KEY, CLOUD_SYNC_LAST_KEY].forEach((k) => {
+  [USER_KEY, LLM_KEY, ADMIN_KEY, SET_KEY, CLOUD_BOARD_KEY, CLOUD_SYNC_LAST_KEY, VIEW_ROLE_KEY].forEach((k) => {
     mem.delete(k);
     try { localStorage.removeItem(k); } catch (e) { /* 忽略 */ }
     try { sessionStorage.removeItem(k); } catch (e) { /* 忽略 */ }

@@ -27,10 +27,13 @@ import * as api from "./lib/api";
 import {
   getUser, setUser, clearUser, setAdminToken, getAdminToken, subscribeAdmin, trackPath,
   getSyncSettings, setSyncSettings, getCloudBoardCreds, setCloudBoardCreds,
+  getViewRole, setViewRole as setStoredViewRole,
 } from "./lib/store";
 import { useQbankAutoRefresh } from "./lib/useQbankAutoRefresh";
 import { bindGlobal, isOn, setOn as setSoundOn } from "./lib/sound";
-import { ROLE, roleLabel, roleOf } from "./lib/roles";
+import {
+  ROLE, roleLabel, roleOf, canEnterTeacherView, defaultViewRole, resolveViewRole,
+} from "./lib/roles";
 import "./styles/seed.css";
 
 const DISCLAIMER_KEY = "gs_disclaimer_ok";
@@ -114,8 +117,22 @@ function DockIcon({ name }) {
   );
 }
 
-function MobileDock({ user }) {
-  const role = roleOf(user);
+function RootRedirect() {
+  const nav = useNavigate();
+
+  useEffect(() => {
+    // 给退出流程一个渲染周期完成状态同步，再统一进入 /home。
+    const timer = window.setTimeout(() => {
+      nav("/home", { replace: true });
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [nav]);
+
+  return <div className="loading" role="status">正在返回首页…</div>;
+}
+
+function MobileDock({ user, viewRole }) {
+  const role = viewRole || roleOf(user);
   const items = role === ROLE.TEACHER
     ? [
         { to: "/home", icon: "home", label: "首页", end: true },
@@ -149,11 +166,10 @@ function MobileDock({ user }) {
   );
 }
 
-function Header({ user, authReady, soundOn, onToggleSound }) {
+function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchViewRole }) {
   const loc = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   const navMoreRef = useRef(null);
-  const currentRole = roleOf(user);
 
   useEffect(() => { setNavOpen(false); }, [loc.pathname]);
 
@@ -213,15 +229,20 @@ function Header({ user, authReady, soundOn, onToggleSound }) {
           <div className="header-role-switch" role="group" aria-label="学生和老师入口">
             <NavLink
               to="/home"
-              className={currentRole === ROLE.STUDENT ? "is-active" : ""}
-              aria-current={currentRole === ROLE.STUDENT ? "page" : undefined}
+              className={viewRole === ROLE.STUDENT ? "is-active" : ""}
+              aria-current={viewRole === ROLE.STUDENT ? "page" : undefined}
+              onClick={() => onSwitchViewRole(ROLE.STUDENT)}
             >
               学生
             </NavLink>
             <NavLink
-              to="/teacher"
-              className={currentRole === ROLE.TEACHER ? "is-active" : ""}
-              aria-current={currentRole === ROLE.TEACHER ? "page" : undefined}
+              to="/home"
+              className={viewRole === ROLE.TEACHER ? "is-active" : ""}
+              aria-current={viewRole === ROLE.TEACHER ? "page" : undefined}
+              title={canEnterTeacherView(user) ? "切换到教师界面" : "当前账号不是教师"}
+              onClick={(event) => {
+                if (!onSwitchViewRole(ROLE.TEACHER)) event.preventDefault();
+              }}
             >
               老师
             </NavLink>
@@ -302,6 +323,10 @@ export default function App() {
     }
   };
   const [user, setU] = useState(getUser());
+  // 视图角色和账号角色分开：账号角色来自登录接口，视图角色只是「现在看哪一版界面」。
+  const [viewRole, setViewRoleState] = useState(
+    () => resolveViewRole(getUser(), getViewRole()),
+  );
   const [authReady, setAuthReady] = useState(() => Boolean(getUser()));
   const [welcome, setWelcome] = useState(() => shouldShowDisclaimer());
   const [adminInput, setAdminInput] = useState("");
@@ -394,6 +419,37 @@ export default function App() {
       });
     return () => { alive = false; };
   }, [backupClientState]);
+
+  // 每次换 token（登录、刷新后恢复、跨标签同步）都以 /api/auth/me 返回的
+  // 角色为准，不信任本机缓存的 role 字段。
+  useEffect(() => {
+    if (!user?.token) return undefined;
+    const current = user;
+    let alive = true;
+    api.me(current.token)
+      .then((profile) => {
+        if (!alive || !profile || !profile.role) return;
+        const next = {
+          ...current,
+          nickname: profile.nickname || current.nickname,
+          role: profile.role,
+        };
+        if (next.role !== current.role || next.nickname !== current.nickname) {
+          setUser(next);
+          setU(next);
+        }
+      })
+      .catch(() => {
+        // 服务端不可达时保留本机登录态；真正的鉴权错误由各业务接口统一处理。
+      });
+    return () => { alive = false; };
+  }, [user?.token]);
+
+  // 账号变了（登录、退出、异步恢复）就按新账号重新校验视图权限：
+  // 学生账号永远拿不到教师视图，教师账号保留上次选的学生/老师视图。
+  useEffect(() => {
+    setViewRoleState((prev) => resolveViewRole(user, prev));
+  }, [user?.user_id, user?.role]);
 
   useEffect(() => {
     let timer = 0;
@@ -570,6 +626,23 @@ export default function App() {
     window.__gsToast = window.setTimeout(() => setToastMsg(""), 2600);
   }, []);
 
+  const switchViewRole = useCallback((next) => {
+    if (next === ROLE.TEACHER) {
+      // 普通学生点「老师」只给提示，不改视图、不改路由。
+      if (!canEnterTeacherView(user)) {
+        toast("当前账号不是教师");
+        return false;
+      }
+      setViewRoleState(ROLE.TEACHER);
+      setStoredViewRole(ROLE.TEACHER);
+      return true;
+    }
+    const resolved = user ? ROLE.STUDENT : ROLE.GUEST;
+    setViewRoleState(resolved);
+    setStoredViewRole(resolved);
+    return true;
+  }, [toast, user]);
+
   useQbankAutoRefresh({
     enabled: authReady && (loc.pathname === "/bank" || loc.pathname === "/settings"),
     user,
@@ -642,6 +715,9 @@ export default function App() {
     setU(u);
     setAuthReady(true);
     setAuthExpired(false);
+    const nextView = defaultViewRole(u);
+    setViewRoleState(nextView);
+    setStoredViewRole(nextView);
     backupClientState(u);
   }, [backupClientState]);
 
@@ -655,6 +731,8 @@ export default function App() {
     } finally {
       clearUser();
       setU(null);
+      setViewRoleState(ROLE.GUEST);
+      setStoredViewRole(ROLE.GUEST);
       setAuthReady(true);
       setAuthExpired(false);
       backupClientState(null);
@@ -714,18 +792,25 @@ export default function App() {
 
   const ctx = {
     user, authExpired, doLogin, doLogout, toast, seedStatus,
-    soundOn, toggleSound,
+    soundOn, toggleSound, viewRole, switchViewRole,
   };
 
   return (
     <Ctx.Provider value={ctx}>
       <OverlapAudit />
       <div className="shell">
-        <Header user={user} authReady={authReady} soundOn={soundOn} onToggleSound={toggleSound} />
+        <Header
+          user={user}
+          viewRole={viewRole}
+          authReady={authReady}
+          soundOn={soundOn}
+          onToggleSound={toggleSound}
+          onSwitchViewRole={switchViewRole}
+        />
         <SeedBanner status={seedStatus} onRetry={retrySeed} retrying={seedRetryBusy} />
         <main className="page">
           <Routes>
-            <Route path="/" element={<Workbench />} />
+            <Route path="/" element={<RootRedirect />} />
             <Route path="/home" element={<Workbench />} />
             <Route path="/bank" element={<Bank />} />
             <Route path="/practice/:id" element={<Practice />} />
@@ -756,7 +841,15 @@ export default function App() {
             <span>题目仅用于个人学习与教学 · 版权归原作者与出版方</span>
             <NavLink to="/guide">使用说明</NavLink>
             <NavLink to="/about">免责声明</NavLink>
-            <NavLink to="/teacher">教师</NavLink>
+            <NavLink
+              to="/teacher"
+              onClick={() => {
+                // 教师账号从页脚进教师页时，顶栏也同步切到教师视图。
+                if (canEnterTeacherView(user)) switchViewRole(ROLE.TEACHER);
+              }}
+            >
+              教师
+            </NavLink>
             <button
               type="button"
               onClick={() => {
@@ -773,7 +866,7 @@ export default function App() {
             <span style={{ marginLeft: "auto" }}>V1.9 · 2026-11-25</span>
           </div>
         </footer>
-        <MobileDock user={user} />
+        <MobileDock user={user} viewRole={viewRole} />
       </div>
 
       {toastMsg && <div className="toast">{toastMsg}</div>}

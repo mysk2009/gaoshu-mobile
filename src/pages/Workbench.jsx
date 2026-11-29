@@ -157,9 +157,11 @@ function roleCopy(role, user, total, chapters) {
 }
 
 export default function Workbench() {
-  const { user, toast } = useApp();
+  const { user, toast, viewRole } = useApp();
   const nav = useNavigate();
-  const role = roleOf(user);
+  // 首页跟着顶栏当前视图走：教师视图进工作台，学生视图回学生首页。
+  const role = viewRole || roleOf(user);
+  const accountRole = roleOf(user);
   const [submitting, setSubmitting] = useState(false);
   const [submitNote, setSubmitNote] = useState("");
   const [topics, setTopics] = useState(null);
@@ -436,7 +438,7 @@ export default function Workbench() {
             {qbankChecking ? "检查中…" : "检查题库更新"}
           </button>
         )}
-        {role === ROLE.STUDENT && (
+        {role === ROLE.STUDENT && accountRole === ROLE.STUDENT && (
           <button type="button" onClick={submit} disabled={submitting}>
             {submitting ? "提交中…" : "提交给老师"}
           </button>
