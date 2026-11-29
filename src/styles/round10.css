@@ -1,0 +1,180 @@
+/* Round 10: give the mobile interface a clearly larger breathing rhythm. */
+
+:root {
+  --r10-page-gutter: 16px;
+  --r10-card-pad-y: 22px;
+  --r10-card-pad-x: 24px;
+  --r10-card-gap: 14px;
+  --r10-button-height: 46px;
+  --r10-button-pad-x: 20px;
+}
+
+@media (max-width: 820px) {
+  .page {
+    padding-right: var(--r10-page-gutter) !important;
+    padding-bottom:
+      calc(var(--gs-mobile-dock-height, 69px) + 24px)
+      !important;
+    padding-left: var(--r10-page-gutter) !important;
+  }
+
+  /* Single-page shells are cards themselves, so their title and actions need
+     the same inset as every nested card. */
+  .page > :is(
+    .container,
+    .container-narrow,
+    .bleed-inner,
+    .page-sheet,
+    .bank-page,
+    .practice-page,
+    .profile-page,
+    .books-page,
+    .guide-page,
+    .teacher-page,
+    .admin-import-page,
+    .admin-tool-page
+  ) {
+    min-width: 0;
+    max-width: 100% !important;
+  }
+
+  :root body .page .container-narrow,
+  :root body .page :is(
+    .card,
+    .panel,
+    .qcard,
+    .state-card,
+    .question-card,
+    .practice-card,
+    .result-card,
+    .settings-hub-card,
+    .sync-submit-card,
+    .tile-card,
+    .preview-card,
+    .roster-format-card,
+    .import-admin-card,
+    .import-ai-card,
+    .import-warning-panel,
+    .review-ai-card,
+    .wb-app-hero,
+    .wb-study-summary,
+    .wb-action-card,
+    .hero-band,
+    .book-entry,
+    .profile-section,
+    .profile-stats > div,
+    .bank-actions,
+    .bank-toolbar,
+    .bank-selection,
+    .bank-page .side,
+    .bank-page .side-tree-panel,
+    .bank-page .side-filter-panel,
+    .guide-install-panel,
+    .guide-install-method,
+    .install-app-button,
+    .teacher-unified-primary,
+    .teacher-unified-more,
+    .roster-section,
+    .roster-preview,
+    .admin-tool-card,
+    .wrong-question,
+    .study-item,
+    .import-drop-zone,
+    .import-preview-shell,
+    [class$="-card"],
+    [class$="-panel"]
+  ) {
+    box-sizing: border-box;
+    padding:
+      var(--r10-card-pad-y)
+      var(--r10-card-pad-x)
+      !important;
+  }
+
+  /*
+   * Nested rows retain their own layout. The outer card still guarantees the
+   * requested 22/24 inset once these row overrides are removed.
+   */
+  .wb-study-summary > div {
+    padding: 4px 0 !important;
+  }
+
+  .wb-study-summary > div + div {
+    padding-left: var(--r10-card-gap) !important;
+  }
+
+  .wb-study-summary,
+  .bank-selection {
+    margin-top: var(--r10-card-gap) !important;
+  }
+
+  :root body .page :is(
+    .qlist,
+    .qlist-skeleton,
+    .book-entry-row,
+    .wb-action-grid,
+    .wb-tool-grid,
+    .profile-stats,
+    .settings-hub,
+    .teacher-hub,
+    .books-list,
+    .import-admin-cards,
+    .roster-format-cards
+  ) {
+    gap: var(--r10-card-gap) !important;
+  }
+
+  /*
+   * Text actions get a stable touch target and visible side padding. Icon-only
+   * menu, audio, settings and star controls are intentionally excluded.
+   */
+  :root body .page :is(
+    button.btn.btn.btn,
+    a.btn.btn.btn,
+    .primary-button.primary-button,
+    .secondary-wide-button.secondary-wide-button,
+    .wb-hero-primary.wb-hero-primary,
+    .wb-hero-secondary.wb-hero-secondary,
+    button.selection-clear.selection-clear,
+    button.back-button.back-button,
+    .plan-return-button.plan-return-button,
+    .solution-toggle.solution-toggle,
+    .ai-explain-button.ai-explain-button
+  ) {
+    box-sizing: border-box;
+    height: auto !important;
+    min-height: var(--r10-button-height) !important;
+    padding-right: var(--r10-button-pad-x) !important;
+    padding-left: var(--r10-button-pad-x) !important;
+    flex-shrink: 0;
+  }
+
+  .primary-button,
+  .secondary-wide-button,
+  .plan-return-button,
+  .solution-toggle,
+  .ai-explain-button {
+    min-height: var(--r10-button-height) !important;
+  }
+
+  .book-entry-count {
+    margin-right: 0 !important;
+  }
+
+  :root body .page .admin-import-page .import-drop-zone {
+    padding-bottom: 24px !important;
+  }
+
+  :root body .page .wb-utility-row > button {
+    box-sizing: border-box;
+    height: auto !important;
+    min-height: var(--r10-button-height) !important;
+    padding-right: var(--r10-button-pad-x) !important;
+    padding-left: var(--r10-button-pad-x) !important;
+    flex-shrink: 0;
+  }
+
+  .books-page .books-list {
+    margin-bottom: calc(var(--books-actionbar-height) + 24px) !important;
+  }
+}
