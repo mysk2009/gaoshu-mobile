@@ -2132,7 +2132,6 @@ export default function Teacher({ section = "" } = {}) {
   return (
     <div className="container teacher-page teacher-unified">
       <style>{`
-        body.teacher-unified-page .masthead .sound-toggle,
         body.teacher-unified-page .footer button { display: none !important; }
         .teacher-unified-primary { max-width: 880px; margin: 18px auto 0; padding: 22px;
           border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }

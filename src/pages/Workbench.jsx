@@ -98,7 +98,6 @@ const ADMIN_ACTIONS = [
 const TOOL_LINKS = [
   { to: "/books/favorite", icon: "star", label: "收藏本" },
   { to: "/books/wrong", icon: "repeat", label: "错题本" },
-  { to: "/settings", icon: "settings", label: "设置" },
   { to: "/guide", icon: "help", label: "使用说明" },
 ];
 
@@ -307,6 +306,13 @@ export default function Workbench() {
   return (
     <div className={`container wb-page wb-role-${role}`} data-role={role}>
       <section className="wb-app-hero">
+        <svg className="wb-hero-art" viewBox="0 0 220 220" fill="none" aria-hidden="true">
+          <circle cx="145" cy="82" r="65" stroke="currentColor" strokeWidth="1" opacity=".5" />
+          <circle cx="145" cy="82" r="43" stroke="currentColor" strokeWidth="1" opacity=".7" />
+          <path d="M-12 166C38 129 76 153 108 123c42-40 77-45 126-16" stroke="currentColor" strokeWidth="1.2" opacity=".55" />
+          <path d="M5 200c44-22 83-16 110-42 26-25 55-36 100-27" stroke="currentColor" strokeWidth="1" opacity=".34" />
+          <circle cx="145" cy="82" r="4" fill="currentColor" opacity=".8" />
+        </svg>
         <div className="wb-app-kicker">
           <span className="wb-status-dot" aria-hidden="true" />
           {copy.kicker}
@@ -435,7 +441,6 @@ export default function Workbench() {
             {submitting ? "提交中…" : "提交给老师"}
           </button>
         )}
-        <button type="button" onClick={() => go("/settings")}>设置</button>
       </section>
       {submitNote && <div className="wb-submit-note" role="status">{submitNote}</div>}
       {role === ROLE.STUDENT && myBankCount > 0 && (

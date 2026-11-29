@@ -13,7 +13,6 @@ import MyBankPanel from "../components/MyBankPanel";
 import DifficultyBar from "../components/DifficultyBar";
 import Formula from "../components/Formula";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
-import { InstallAppLauncher } from "../components/InstallApp";
 import { getLevel, play, setLevel, SOUND_LEVEL_EVENT } from "../lib/sound";
 
 const syncLocalMemory = new Map();
@@ -553,10 +552,6 @@ export default function Settings() {
     <div className="container-narrow">
       <div className="label">设置</div>
       <h1 className="h1" style={{ marginTop: 6 }}>只影响这台设备</h1>
-      <div className="install-manual-action">
-        <InstallAppLauncher />
-      </div>
-
       <div className="settings-hub">
         {syncVisible && (
           <button type="button" className="settings-hub-card" onClick={() => setActivePanel("sync")}>

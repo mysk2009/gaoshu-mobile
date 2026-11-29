@@ -7,6 +7,8 @@ import "./styles/mobile-fix.css";
 import "./styles/redesign.css";
 import "./styles/round3.css";
 import "./styles/round4.css";
+import "./styles/round5.css";
+import "./styles/round6.css";
 import "./styles/print.css";
 import App from "./App";
 

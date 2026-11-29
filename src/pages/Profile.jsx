@@ -7,7 +7,6 @@ import Markdown from "../components/Markdown";
 import Hint from "../components/Hint";
 import DifficultyBar from "../components/DifficultyBar";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
-import { InstallAppLauncher } from "../components/InstallApp";
 
 function Curve({ curve = [] }) {
   const width = 600;
@@ -150,9 +149,6 @@ export default function Profile() {
         <Link to="/login" className="btn btn-primary btn-lg" style={{ marginTop: 24 }}>
           登录 / 注册
         </Link>
-        <div className="install-manual-action">
-          <InstallAppLauncher />
-        </div>
       </div>
     );
   }
@@ -194,12 +190,9 @@ export default function Profile() {
         <div className="dim xs" style={{ marginTop: 6 }}>
           掌握度会随时间衰减：{halfLifeDays} 天不练，掌握度回落到一半幅度。
         </div>
-        <p className="lead" style={{ marginTop: 10, minHeight: 28 }}>
+        <p className="lead" style={{ marginTop: 10 }}>
           {summaryText ? <Markdown text={summaryText} /> : "还没有画像文字。"}
         </p>
-      </div>
-      <div className="install-manual-action">
-        <InstallAppLauncher />
       </div>
 
       <div className="book-entry-row">

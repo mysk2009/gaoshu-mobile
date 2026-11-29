@@ -488,7 +488,19 @@ export default function Bank() {
           <div className="bleed-inner bank-hero-inner">
             <div className="bank-hero-copy">
               <div className="label">题库</div>
-              <h1 className="h1 h1-hero" style={{ marginTop: 6 }}>筛出要练的题</h1>
+              <div className="bank-title-row">
+                <h1 className="h1 h1-hero">筛出要练的题</h1>
+                <button
+                  type="button"
+                  className="btn bank-check-update"
+                  onClick={checkBankUpdates}
+                  disabled={refreshingBank || qbankUpdating}
+                  title={qbankUpdateInfo?.hasUpdate ? qbankUpdateText : "检查题库与学习资料更新"}
+                >
+                  <span aria-hidden="true">↻</span>
+                  {refreshingBank || qbankUpdating ? "检查中…" : "检查更新"}
+                </button>
+              </div>
               <p className="lead" style={{ marginTop: 8, maxWidth: 440 }}>
                 {user?.role === "student" ? (
                   <>
@@ -518,19 +530,6 @@ export default function Bank() {
             </div>
           </div>
         </section>
-        <div className="bleed-inner bank-actions-frame">
-          <div className="bank-actions bank-actions-primary">
-            <button
-              type="button"
-              className="btn"
-              onClick={checkBankUpdates}
-              disabled={refreshingBank || qbankUpdating}
-              title={qbankUpdateInfo?.hasUpdate ? qbankUpdateText : "检查题库与学习资料更新"}
-            >
-              {refreshingBank || qbankUpdating ? "检查中…" : "检查更新"}
-            </button>
-          </div>
-        </div>
       </div>
 
       {newQuestionsNotice && (

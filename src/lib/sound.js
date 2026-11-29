@@ -278,7 +278,7 @@ export function play(type = "tap") {
 }
 
 function targetDisabled(element) {
-  return element.matches("button, input, [aria-disabled='true']")
+  return element.matches("button, input, select, textarea, [aria-disabled='true']")
     && (element.disabled || element.getAttribute("aria-disabled") === "true");
 }
 
@@ -296,6 +296,19 @@ function feedbackTone(element) {
 }
 
 function toneForTarget(target) {
+  const control = target.closest(
+    "button, a[href], input:not([type='hidden']), select, textarea, summary, "
+    + "[role='button'], [role='menuitem'], [role='tab'], [role='switch'], [role='checkbox']",
+  );
+  const explicitSound = target.closest("[data-sound]");
+  if (explicitSound && (!control || control === explicitSound)) {
+    const declared = explicitSound.getAttribute("data-sound");
+    if (declared !== "feedback" && VALID_TONES.has(declared)) {
+      if (targetDisabled(explicitSound)) return null;
+      return { element: explicitSound, type: declared };
+    }
+  }
+
   const feedback = target.closest("[data-sound='feedback']");
   if (feedback) {
     if (targetDisabled(feedback)) return null;
@@ -303,26 +316,52 @@ function toneForTarget(target) {
     if (type) return { element: feedback, type };
     // 没声明明确音型时不要静音：继续走下面的通用映射（例如「对答案」按普通按钮发声）
   }
+  const searchTarget = control || target;
+  if (searchTarget.matches(
+    ".qcard, .book-entry, .wb-action-card, .wb-tile, .settings-hub-card, .modal-mask, .solution-toggle",
+  )) {
+    if (targetDisabled(searchTarget)) return null;
+    return { element: searchTarget, type: "open" };
+  }
   const selectors = [
     [".sound-toggle, [data-sound='toggle']", "toggle"],
     [".btn-ok", "correct"],
     [".btn-bad", "wrong"],
-    [".chip, .option", "chip"],
+    [".chip, .option, .filter-chip, .difficulty-preset", "chip"],
     ["input[type='checkbox'], .qcard.is-sel", "select"],
-    [".tree-chapter, .tree-child, .nav a", "nav"],
+    ["select, input[type='radio']", "select"],
+    [".tree-chapter, .tree-child, .nav a, .mobile-dock-link, .site-nav-links a, [role='menuitem'], [role='tab']", "nav"],
     [".pager button", "page"],
-    [".modal, .solution-toggle, [data-sound='open']", "open"],
     [".btn-primary", "tap"],
-    ["button", "tap"],
+    ["button, a[href], [role='button'], [role='switch'], [role='checkbox'], input:not([type='hidden']), textarea, summary", "tap"],
   ];
 
   for (const [selector, type] of selectors) {
-    const element = target.closest(selector);
+    const element = searchTarget.closest(selector);
     if (!element) continue;
     if (targetDisabled(element)) return null;
     return { element, type };
   }
   return null;
+}
+
+function recordInteraction(action, played) {
+  if (typeof window === "undefined") return;
+  const element = action?.element;
+  const className = typeof element?.className === "string"
+    ? element.className.trim().split(/\s+/).filter(Boolean).slice(0, 3).join(".")
+    : "";
+  const entry = {
+    at: Date.now(),
+    type: action?.type || null,
+    played: Boolean(played),
+    tag: element?.tagName?.toLowerCase() || null,
+    className,
+    qaTargetId: element?.dataset?.qaAudioId || null,
+    text: element?.textContent?.replace(/\s+/g, " ").trim().slice(0, 60) || "",
+  };
+  const recent = Array.isArray(window.__gsSoundClicks) ? window.__gsSoundClicks : [];
+  window.__gsSoundClicks = [...recent.slice(-199), entry];
 }
 
 function playOnTarget(element, type) {
@@ -351,13 +390,19 @@ export function bindGlobal() {
     resumeAudio();
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
-    playTarget(target);
+    const action = toneForTarget(target);
+    if (!action) return;
+    const played = playOnTarget(action.element, action.type);
+    recordInteraction(action, played);
   };
   const onKeyDown = (event) => {
     resumeAudio();
     if (event.repeat || (event.key !== "Enter" && event.key !== " " && event.key !== "Spacebar")) return;
     const target = event.target instanceof Element ? event.target : null;
-    if (target?.closest("button, .chip, [role='button']")) playTarget(target);
+    if (target?.closest("button, a[href], .chip, [role='button'], [role='switch'], [role='checkbox']")) {
+      const action = toneForTarget(target);
+      if (action) recordInteraction(action, playOnTarget(action.element, action.type));
+    }
   };
 
   document.addEventListener("click", onClick, true);

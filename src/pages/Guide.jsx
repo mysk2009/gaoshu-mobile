@@ -134,8 +134,6 @@ export default function Guide() {
         先看安装步骤，再按题库、练习、AI 和导出的顺序使用。
       </p>
 
-      <InstallSteps />
-
       <div className="rule" />
       <DocSections sections={SECTIONS} />
       <div className="rule" />

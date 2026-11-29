@@ -2,10 +2,37 @@ import React, { useEffect, useState } from "react";
 import Modal from "./Modal";
 
 const INSTALL_DISMISS_KEY = "gs_install_prompt_dismissed";
+const APP_UA_TOKEN = "GaoshuTikuApp";
+const APP_DISPLAY_MODES = ["standalone", "fullscreen", "minimal-ui"];
+
+function displayModeMediaQueries() {
+  if (typeof window === "undefined") return [];
+  return APP_DISPLAY_MODES.map((mode) => window.matchMedia?.(`(display-mode: ${mode})`)).filter(Boolean);
+}
+
+export function isInstallPromptDismissed() {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(INSTALL_DISMISS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function isRunningAsInstalledApp() {
+  if (typeof window === "undefined") return false;
+  const ua = window.navigator?.userAgent || "";
+  return displayModeMediaQueries().some((query) => query.matches)
+    || window.navigator?.standalone === true
+    || new RegExp(APP_UA_TOKEN, "i").test(ua);
+}
 
 export function isStandaloneMode() {
-  return window.matchMedia?.("(display-mode: standalone)").matches
-    || window.navigator.standalone === true;
+  return isRunningAsInstalledApp();
+}
+
+export function isInstallPromptSuppressed() {
+  return isRunningAsInstalledApp() || isInstallPromptDismissed();
 }
 
 function detectEnvironment() {
@@ -45,8 +72,8 @@ export default function InstallApp({ open = false, mode = "entry", onClose } = {
   const [copyState, setCopyState] = useState("idle");
 
   useEffect(() => {
-    const media = window.matchMedia?.("(display-mode: standalone)");
-    const syncVisible = () => setVisible(!isStandaloneMode());
+    const mediaQueries = displayModeMediaQueries();
+    const syncVisible = () => setVisible(!isInstallPromptSuppressed());
 
     setEnvironment(detectEnvironment());
     syncVisible();
@@ -66,7 +93,7 @@ export default function InstallApp({ open = false, mode = "entry", onClose } = {
 
     window.addEventListener("beforeinstallprompt", capturePrompt);
     window.addEventListener("appinstalled", installed);
-    media?.addEventListener?.("change", onDisplayModeChange);
+    mediaQueries.forEach((query) => query.addEventListener?.("change", onDisplayModeChange));
 
     if (window.__gaoshuDeferredInstallPrompt) {
       setPromptEvent(window.__gaoshuDeferredInstallPrompt);
@@ -75,7 +102,7 @@ export default function InstallApp({ open = false, mode = "entry", onClose } = {
     return () => {
       window.removeEventListener("beforeinstallprompt", capturePrompt);
       window.removeEventListener("appinstalled", installed);
-      media?.removeEventListener?.("change", onDisplayModeChange);
+      mediaQueries.forEach((query) => query.removeEventListener?.("change", onDisplayModeChange));
     };
   }, []);
 
@@ -103,6 +130,7 @@ export default function InstallApp({ open = false, mode = "entry", onClose } = {
     } catch (e) {
       // Privacy modes may block storage; the dialog still closes.
     }
+    setVisible(false);
     setGuideOpen(false);
     onClose?.();
   };
@@ -319,22 +347,22 @@ export function InstallAppLauncher({
   label = "安装到手机",
 } = {}) {
   const [open, setOpen] = useState(false);
-  const [installed, setInstalled] = useState(() => isStandaloneMode());
+  const [suppressed, setSuppressed] = useState(() => isInstallPromptSuppressed());
 
   useEffect(() => {
-    const media = window.matchMedia?.("(display-mode: standalone)");
-    const sync = () => setInstalled(isStandaloneMode());
-    const onInstalled = () => setInstalled(true);
+    const mediaQueries = displayModeMediaQueries();
+    const sync = () => setSuppressed(isInstallPromptSuppressed());
+    const onInstalled = () => setSuppressed(true);
     window.addEventListener("appinstalled", onInstalled);
-    media?.addEventListener?.("change", sync);
+    mediaQueries.forEach((query) => query.addEventListener?.("change", sync));
     sync();
     return () => {
       window.removeEventListener("appinstalled", onInstalled);
-      media?.removeEventListener?.("change", sync);
+      mediaQueries.forEach((query) => query.removeEventListener?.("change", sync));
     };
   }, []);
 
-  if (installed) return null;
+  if (suppressed) return null;
 
   return (
     <>
@@ -349,7 +377,10 @@ export function InstallAppLauncher({
       <InstallApp
         open={open}
         mode="dialog"
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          setOpen(false);
+          if (isInstallPromptSuppressed()) setSuppressed(true);
+        }}
       />
     </>
   );

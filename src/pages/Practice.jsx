@@ -199,7 +199,7 @@ function Setup() {
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 10, marginTop: 40, flexWrap: "wrap" }}>
+      <div className="practice-setup-actions" style={{ display: "flex", gap: 10, marginTop: 40, flexWrap: "wrap" }}>
         <button type="button" className="btn btn-primary btn-lg mobile-row-action" onClick={start} disabled={busy}>
           {busy ? "正在排…" : `开始 ${n} 道`}
         </button>
