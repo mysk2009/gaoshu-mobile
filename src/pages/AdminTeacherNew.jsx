@@ -1,17 +1,12 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import * as api from "../lib/api";
-import {
-  getCloudAdminSecret,
-  setCloudAdminSecret,
-} from "../lib/store";
+import { clearAdminToken, getAdminToken } from "../lib/store";
 
 export default function AdminTeacherNew() {
-  const savedSecret = getCloudAdminSecret();
   const [form, setForm] = useState({
     nickname: "",
     password: "",
-    adminSecret: savedSecret,
   });
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null);
@@ -20,7 +15,7 @@ export default function AdminTeacherNew() {
     event.preventDefault();
     const nickname = form.nickname.trim();
     const password = form.password;
-    const secret = form.adminSecret.trim();
+    const secret = String(getAdminToken() || "").trim();
     setFeedback(null);
     if (!nickname) {
       setFeedback({ kind: "error", text: "请输入教师昵称" });
@@ -31,21 +26,25 @@ export default function AdminTeacherNew() {
       return;
     }
     if (!secret) {
-      setFeedback({ kind: "error", text: "请输入管理员口令" });
+      setFeedback({ kind: "error", text: "管理员模式已失效，请回运营页重新解锁" });
       return;
     }
 
     setBusy(true);
     try {
       const teacher = await api.createCloudTeacher(nickname, password, secret);
-      setCloudAdminSecret(secret);
       setFeedback({
         kind: "ok",
         text: `已创建云端教师「${teacher.nickname}」，现在可以用这个昵称和密码登录`,
       });
-      setForm({ nickname: "", password: "", adminSecret: secret });
+      setForm({ nickname: "", password: "" });
     } catch (error) {
-      setFeedback({ kind: "error", text: error?.message || "创建教师失败" });
+      if (error?.status === 401) {
+        clearAdminToken();
+        setFeedback({ kind: "error", text: "管理员口令已失效，请重新解锁" });
+      } else {
+        setFeedback({ kind: "error", text: error?.message || "创建教师失败" });
+      }
     } finally {
       setBusy(false);
     }
@@ -53,7 +52,7 @@ export default function AdminTeacherNew() {
 
   return (
     <div className="admin-tool-page">
-      <Link className="admin-tool-back" to="/admin">← 返回教师账号管理</Link>
+      <Link className="admin-tool-back" to="/admin">← 返回运营页</Link>
       <section className="admin-tool-card">
         <h1>新建云端教师</h1>
         <p>
@@ -80,18 +79,6 @@ export default function AdminTeacherNew() {
               placeholder="至少 8 位"
               value={form.password}
               onChange={(event) => setForm({ ...form, password: event.target.value })}
-            />
-          </label>
-          <label className="field">
-            <span>管理员口令</span>
-            <input
-              className="input"
-              name="adminSecret"
-              type="password"
-              autoComplete="current-password"
-              placeholder="输入一次后会保存在本机"
-              value={form.adminSecret}
-              onChange={(event) => setForm({ ...form, adminSecret: event.target.value })}
             />
           </label>
           <button className="btn btn-primary" type="submit" disabled={busy}>

@@ -39,6 +39,13 @@ function text(value) {
   return String(value ?? "").trim();
 }
 
+function unauthorizedError(message) {
+  const error = new Error(message);
+  error.status = 401;
+  error.code = "unauthorized";
+  return error;
+}
+
 function number(value, fallback = 0) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -1173,7 +1180,7 @@ async function localRequest(path, options = {}) {
     const token = String(options.headers?.Authorization || "").replace(/^Bearer\s+/i, "");
     const uid = token.replace(/^local-token-/, "");
     const user = (await localUsers()).find((item) => String(item.user_id) === uid);
-    if (!user) throw new Error("登录已失效，请重新登录");
+    if (!user) throw unauthorizedError("登录已失效，请重新登录");
     return {
       user_id: user.user_id,
       nickname: user.nickname,

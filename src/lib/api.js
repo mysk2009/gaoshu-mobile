@@ -20,6 +20,7 @@ import {
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const AUTH_EXPIRED_MESSAGE = "登录已失效，请重新登录";
+const ADMIN_AUTH_ERROR_MESSAGE = "管理员口令不正确";
 let logoutInProgress = false;
 
 const encodeToken = (token) => {
@@ -90,6 +91,28 @@ function authHeader() {
   return u && u.token ? { Authorization: `Bearer ${u.token}` } : {};
 }
 
+function headerValue(headers, name) {
+  const target = String(name || "").toLowerCase();
+  const entry = Object.entries(headers || {}).find(
+    ([key]) => String(key).toLowerCase() === target,
+  );
+  return entry ? String(entry[1] ?? "").trim() : "";
+}
+
+function hasAdminCredentials(headers) {
+  return Boolean(
+    headerValue(headers, "X-Admin-Token")
+    || headerValue(headers, "X-Admin-Secret"),
+  );
+}
+
+function adminAuthError() {
+  const err = new Error(ADMIN_AUTH_ERROR_MESSAGE);
+  err.code = "admin_credentials_incorrect";
+  err.status = 401;
+  return err;
+}
+
 function authExpiredError() {
   clearUser();
   if (logoutInProgress) {
@@ -109,11 +132,31 @@ function authExpiredError() {
 
 export const isAuthExpired = (err) => !!err && err.code === "auth_expired";
 
+function normalizeUnauthorizedError(error, path, headers) {
+  if (Number(error?.status) !== 401) return error;
+
+  // 管理员请求可能同时携带老师 Bearer token；管理员口令校验失败
+  // 只代表运营解锁失败，不能据此清除整站登录态。
+  if (hasAdminCredentials(headers)) return adminAuthError();
+
+  const authorization = headerValue(headers, "Authorization");
+  const pathname = String(path || "").split("?")[0];
+  if (pathname === "/api/auth/me" || /^Bearer\s+/i.test(authorization)) {
+    return authExpiredError();
+  }
+
+  return error;
+}
+
 async function request(path, {
   method = "GET", params, body, headers = {}, blob = false, noAuth = false,
 } = {}) {
   void noAuth;
-  return localRequest(path, { method, params, body, headers, blob });
+  try {
+    return await localRequest(path, { method, params, body, headers, blob });
+  } catch (error) {
+    throw normalizeUnauthorizedError(error, path, headers);
+  }
 }
 
 export const get = (path, params, headers) => request(path, { params, headers });
@@ -224,11 +267,21 @@ export const login = async (nickname, password) => {
   }
 };
 export const logout = () => post("/api/auth/logout", {});
-export const me = (token) => (
-  isCloudTeacherToken(token)
-    ? getCloudTeacherProfile(token, teacherCloudAddress())
-    : get("/api/auth/me", null, { Authorization: `Bearer ${token}` })
-);
+export const me = async (token) => {
+  try {
+    return isCloudTeacherToken(token)
+      ? await getCloudTeacherProfile(token, teacherCloudAddress())
+      : await get("/api/auth/me", null, { Authorization: `Bearer ${token}` });
+  } catch (error) {
+    if (
+      Number(error?.status) === 401
+      && isCloudTeacherToken(token)
+    ) {
+      throw authExpiredError();
+    }
+    throw error;
+  }
+};
 export const teacherClasses = (token) => get("/api/teacher/classes", null, { Authorization: `Bearer ${token}` });
 export const createClass = (name, token) =>
   post("/api/teacher/classes", { name }, { Authorization: `Bearer ${token}` });
