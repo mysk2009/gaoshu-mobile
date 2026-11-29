@@ -5,11 +5,19 @@ import { useApp } from "../App";
 import { getLlm } from "../lib/store";
 import Markdown from "../components/Markdown";
 import Hint from "../components/Hint";
-import DifficultyBar from "../components/DifficultyBar";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
 import { InstallAppLauncher as MobileAppEntry } from "../components/InstallApp";
 import Modal from "../components/Modal";
 import { archiveFileName, exportStudentArchive } from "../lib/archive";
+
+const LEVEL_LABELS = [
+  { level: 0, name: "套公式" },
+  { level: 1, name: "单步变形" },
+  { level: 2, name: "常规课后题" },
+  { level: 3, name: "需技巧" },
+  { level: 4, name: "综合" },
+  { level: 5, name: "竞赛/压轴" },
+];
 
 function Curve({ curve = [] }) {
   const width = 600;
@@ -270,6 +278,15 @@ export default function Profile() {
     : null;
   const hasTopicToggle = sortedTopics.length > 5;
   const visibleTopics = topicsExpanded ? sortedTopics : sortedTopics.slice(0, 5);
+  const levelRows = LEVEL_LABELS.map(({ level, name }) => {
+    const row = (profile.by_level || []).find((item) => item.level === level);
+    const rate = Number.isFinite(row?.correct_rate)
+      ? Math.round(row.correct_rate * 100)
+      : null;
+    const hasAttempts = rate !== null
+      && (!Number.isFinite(row?.done) || row.done > 0);
+    return { level, name, row, rate, hasAttempts };
+  }).filter((item) => item.hasAttempts);
 
   return (
     <div className="container-narrow profile-page">
@@ -332,7 +349,10 @@ export default function Profile() {
 
       <div className="side-title profile-topics-heading">
         <span className="profile-topics-heading-copy">
-          <span style={{ display: "inline-flex", alignItems: "center" }}>各知识点掌握度<Hint label="掌握度衰减说明" text="按艾宾浩斯遗忘曲线折算：隔 t 天不练，掌握度剩 exp(−t/S)，其中 S = 半衰期 ÷ ln2。天数越小忘得越快；默认 10 天，可按自己的复习节奏改，改完立刻按新参数重算。" /></span>
+          <span className="profile-topic-title">各知识点掌握度</span>
+          <span className="profile-topic-hint">
+            <Hint label="掌握度衰减说明" text="按艾宾浩斯遗忘曲线折算：隔 t 天不练，掌握度剩 exp(−t/S)，其中 S = 半衰期 ÷ ln2。天数越小忘得越快；默认 10 天，可按自己的复习节奏改，改完立刻按新参数重算。" />
+          </span>
           <span aria-hidden="true">·</span>
           <span className="xs dim">共 {sortedTopics.length} 个</span>
         </span>
@@ -391,38 +411,55 @@ export default function Profile() {
 
       <div className="rule" style={{ margin: "32px 0" }} />
 
-      <div className="side-title">各难度正确率</div>
-      <div style={{ marginTop: 8 }}>
-        {[0, 1, 2, 3, 4, 5].map((level) => {
-          const row = (profile.by_level || []).find((item) => item.level === level);
-          const rate = Number.isFinite(row?.correct_rate)
-            ? Math.round(row.correct_rate * 100)
-            : null;
-          return (
-            <div
-              className="mastery-row profile-level-row"
-              data-level={level}
-              data-correct-rate={row?.correct_rate ?? ""}
-              key={level}
-            >
-              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <DifficultyBar level={level} />
-              </span>
-              <span className="mastery-track">
-                <span
-                  className="mastery-fill"
-                  style={{
-                    width: `${rate ?? 0}%`,
-                  }}
-                />
-              </span>
-              <span className="sm num dim" style={{ textAlign: "right" }}>
-                {rate === null ? "—" : `${rate}%`}
-              </span>
-            </div>
-          );
-        })}
+      <div className="side-title profile-level-heading">
+        <span>各难度正确率</span>
+        {levelRows.length > 0 && (
+          <span className="profile-level-legend" aria-hidden="true">
+            <span><i className="profile-level-key is-correct" />答对</span>
+            <span><i className="profile-level-key is-wrong" />答错</span>
+          </span>
+        )}
       </div>
+      {levelRows.length === 0 ? (
+        <div className="profile-level-empty">还没有作答记录。完成练习后，这里会按 L0–L5 显示各难度正确率。</div>
+      ) : (
+        <div className="profile-level-list">
+          {levelRows.map(({ level, name, row, rate }) => {
+            const detail = Number.isFinite(row?.done)
+              ? `L${level} ${name}：答对 ${rate}%，共 ${row.done} 题`
+              : `L${level} ${name}：答对 ${rate}%`;
+            return (
+              <div
+                className="profile-level-row"
+                data-level={level}
+                data-correct-rate={row?.correct_rate ?? ""}
+                key={level}
+              >
+                <span className="profile-level-label">
+                  <span className="profile-level-code">L{level}</span>
+                  <span className="profile-level-name">{name}</span>
+                </span>
+                <span
+                  className="profile-level-track"
+                  role="img"
+                  aria-label={detail}
+                  title={detail}
+                >
+                  <span
+                    className="profile-level-correct"
+                    style={{ width: `${rate}%` }}
+                  />
+                  <span
+                    className="profile-level-wrong"
+                    style={{ width: `${100 - rate}%` }}
+                  />
+                </span>
+                <span className="profile-level-rate num">{rate}%</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="rule" style={{ margin: "32px 0" }} />
 
