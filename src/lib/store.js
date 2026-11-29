@@ -9,8 +9,10 @@ const SYNC_DEVICE_KEY = "gs_sync_device_uuid";
 const SYNC_LAST_KEY = "gs_sync_last_result";
 const CLOUD_BOARD_KEY = "gs_cloud_board";
 const CLOUD_SYNC_LAST_KEY = "gs_cloud_sync_last";
+const CLOUD_TEACHER_AUTH_KEY = "gs_cloud_teacher_auth";
 // 顶栏「学生 / 老师」选的是视图，不是账号角色；只在本机记住上次的选择。
 const VIEW_ROLE_KEY = "gs_view_role";
+export const CLOUD_TEACHER_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // 隐私模式 / 配额满时，localStorage 会抛异常：用内存兜住"本次会话可用"
 const mem = new Map();
@@ -45,8 +47,40 @@ export const getViewRole = () => {
 export const setViewRole = (role) => write(VIEW_ROLE_KEY, role || null);
 export const clearUser = () => {
   write(USER_KEY, null);
+  write(CLOUD_TEACHER_AUTH_KEY, null);
   notifyClientState();
 };
+
+export function getCloudTeacherAuth(token = "") {
+  const saved = read(CLOUD_TEACHER_AUTH_KEY, null);
+  if (!saved?.token) return null;
+  const expiresAt = Date.parse(saved.cache_until || "");
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
+    write(CLOUD_TEACHER_AUTH_KEY, null);
+    return null;
+  }
+  if (token && saved.token !== String(token)) return null;
+  return saved;
+}
+
+export function setCloudTeacherAuth(auth, { keepExpiry = false } = {}) {
+  const token = String(auth?.token || "").trim();
+  if (!token) throw new Error("教师凭证缺少 token");
+  const current = keepExpiry ? getCloudTeacherAuth(token) : null;
+  const now = Date.now();
+  const record = {
+    token,
+    token_type: String(auth?.token_type || current?.token_type || "Bearer"),
+    expires_at: String(auth?.expires_at || current?.expires_at || ""),
+    teacher: auth?.teacher || current?.teacher || null,
+    cached_at: current?.cached_at || new Date(now).toISOString(),
+    cache_until: current?.cache_until || new Date(now + CLOUD_TEACHER_CACHE_MS).toISOString(),
+  };
+  write(CLOUD_TEACHER_AUTH_KEY, record);
+  return record;
+}
+
+export const clearCloudTeacherAuth = () => write(CLOUD_TEACHER_AUTH_KEY, null);
 
 export const getLlm = () => read(LLM_KEY, { key: "", base: "", model: "" });
 export const setLlm = (v) => write(LLM_KEY, v);
@@ -245,7 +279,16 @@ export function getSyncDeviceUuid() {
 }
 
 export function clearAllLocal() {
-  [USER_KEY, LLM_KEY, ADMIN_KEY, SET_KEY, CLOUD_BOARD_KEY, CLOUD_SYNC_LAST_KEY, VIEW_ROLE_KEY].forEach((k) => {
+  [
+    USER_KEY,
+    LLM_KEY,
+    ADMIN_KEY,
+    SET_KEY,
+    CLOUD_BOARD_KEY,
+    CLOUD_SYNC_LAST_KEY,
+    CLOUD_TEACHER_AUTH_KEY,
+    VIEW_ROLE_KEY,
+  ].forEach((k) => {
     mem.delete(k);
     try { localStorage.removeItem(k); } catch (e) { /* 忽略 */ }
     try { sessionStorage.removeItem(k); } catch (e) { /* 忽略 */ }

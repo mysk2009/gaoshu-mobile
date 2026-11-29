@@ -1,6 +1,16 @@
 // 所有 HTTP 调用集中在这里，组件不许直接 fetch
-import { clearUser, getAdminToken, getUser } from "./store.js";
-import { localAdminExport, localMultipart, localRequest } from "./localApi.js";
+import { clearUser, getAdminToken, getStudentQbankSettings, getUser } from "./store.js";
+import {
+  localAdminExport,
+  localMultipart,
+  localRequest,
+  loginLocalUser,
+} from "./localApi.js";
+import {
+  getCloudTeacherProfile,
+  isCloudTeacherToken,
+  loginCloudTeacher,
+} from "./teacherCloud.js";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 const AUTH_EXPIRED_MESSAGE = "登录已失效，请重新登录";
@@ -199,10 +209,20 @@ export const register = (nickname, password, classCode) =>
   request("/api/auth/register", {
     method: "POST", body: { nickname, password, class_code: classCode || null }, noAuth: true,
   });
-export const login = (nickname, password) =>
-  request("/api/auth/login", { method: "POST", body: { nickname, password }, noAuth: true });
+export const login = async (nickname, password) => {
+  try {
+    return await loginLocalUser(nickname, password);
+  } catch (error) {
+    if (error?.code !== "local_user_not_found") throw error;
+    return loginCloudTeacher(nickname, password, teacherCloudAddress());
+  }
+};
 export const logout = () => post("/api/auth/logout", {});
-export const me = (token) => get("/api/auth/me", null, { Authorization: `Bearer ${token}` });
+export const me = (token) => (
+  isCloudTeacherToken(token)
+    ? getCloudTeacherProfile(token, teacherCloudAddress())
+    : get("/api/auth/me", null, { Authorization: `Bearer ${token}` })
+);
 export const teacherClasses = (token) => get("/api/teacher/classes", null, { Authorization: `Bearer ${token}` });
 export const createClass = (name, token) =>
   post("/api/teacher/classes", { name }, { Authorization: `Bearer ${token}` });
@@ -309,6 +329,12 @@ export function normalizeSyncAddress(value) {
   if (!address) return "";
   if (!/^https?:\/\//i.test(address)) address = `http://${address}`;
   return address.replace(/\/+$/, "");
+}
+
+function teacherCloudAddress() {
+  return normalizeSyncAddress(
+    getStudentQbankSettings().address || DEFAULT_SYNC_ADDRESS,
+  );
 }
 
 export function buildCloudBoardUrl(base, classCode, adminSecret, userId = 3) {

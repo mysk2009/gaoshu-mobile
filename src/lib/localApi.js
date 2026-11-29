@@ -769,13 +769,16 @@ async function promoteLocalTeacher(nickname, adminToken) {
   };
 }
 
-async function loginLocalUser(nickname, password) {
+export async function loginLocalUser(nickname, password) {
   const name = text(nickname);
+  const user = (await localUsers()).find((item) => item.nickname === name);
+  if (!user) {
+    const error = new Error("昵称或密码不对");
+    error.code = "local_user_not_found";
+    throw error;
+  }
   const passwordHash = await sha256(password);
-  const user = (await localUsers()).find(
-    (item) => item.nickname === name && item.password_hash === passwordHash,
-  );
-  if (!user) throw new Error("昵称或密码不对");
+  if (user.password_hash !== passwordHash) throw new Error("昵称或密码不对");
   return {
     user_id: user.user_id,
     nickname: user.nickname,
