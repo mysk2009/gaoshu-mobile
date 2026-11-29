@@ -14,6 +14,11 @@ import DifficultyBar from "../components/DifficultyBar";
 import Formula from "../components/Formula";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
 import { getLevel, play, setLevel, SOUND_LEVEL_EVENT } from "../lib/sound";
+import {
+  parseStudentArchive,
+  restoreStudentArchive,
+  summarizeStudentArchive,
+} from "../lib/archive";
 
 const syncLocalMemory = new Map();
 
@@ -83,7 +88,7 @@ function formatQbankUpdateTime(value) {
 }
 
 export default function Settings() {
-  const { user, authExpired, toast, doLogout, soundOn, toggleSound } = useApp();
+  const { user, authExpired, toast, doLogin, doLogout, soundOn, toggleSound } = useApp();
   const nav = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const saved = getLlm();
@@ -173,6 +178,11 @@ export default function Settings() {
   const [qbankLastAt, setQbankLastAt] = useState(getQbankLastUpdateAt);
   const [qbankChecking, setQbankChecking] = useState(false);
   const [qbankSwitchConfirm, setQbankSwitchConfirm] = useState(false);
+  const [archiveText, setArchiveText] = useState("");
+  const [archivePreview, setArchivePreview] = useState(null);
+  const [archiveError, setArchiveError] = useState("");
+  const [archiveStatus, setArchiveStatus] = useState("");
+  const [archiveBusy, setArchiveBusy] = useState(false);
   const [activePanel, setActivePanel] = useState(
     () => searchParams.get("mybank") === "1" ? "mybank" : "",
   );
@@ -182,6 +192,64 @@ export default function Settings() {
       const next = new URLSearchParams(searchParams);
       next.delete("mybank");
       setSearchParams(next, { replace: true });
+    }
+  };
+
+  const changeArchiveText = (value) => {
+    setArchiveText(value);
+    setArchivePreview(null);
+    setArchiveError("");
+    setArchiveStatus("");
+  };
+
+  const previewArchive = (value = archiveText) => {
+    setArchiveError("");
+    setArchiveStatus("");
+    try {
+      const archive = parseStudentArchive(value);
+      setArchivePreview(archive);
+      return archive;
+    } catch (e) {
+      setArchivePreview(null);
+      setArchiveError(e.message || "无法读取这个档案");
+      return null;
+    }
+  };
+
+  const chooseArchiveFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setArchiveError("");
+    setArchiveStatus("");
+    try {
+      const content = await file.text();
+      setArchiveText(content);
+      previewArchive(content);
+    } catch (e) {
+      setArchivePreview(null);
+      setArchiveError(e.message || "读取文件失败，请重新选择");
+    }
+  };
+
+  const confirmArchiveImport = async () => {
+    const archive = archivePreview || previewArchive();
+    if (!archive || archiveBusy) return;
+    setArchiveBusy(true);
+    setArchiveError("");
+    setArchiveStatus("");
+    try {
+      const result = await restoreStudentArchive(archive);
+      const message = `已恢复：${result.attempts} 条作答记录`;
+      doLogin(result.user);
+      toast(message);
+      setArchiveStatus(message);
+      setActivePanel("");
+      nav("/me", { replace: true });
+    } catch (e) {
+      setArchiveError(e.message || "导入失败，请重试");
+    } finally {
+      setArchiveBusy(false);
     }
   };
 
@@ -543,6 +611,18 @@ export default function Settings() {
     ? new Date(syncLast.at).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
     : "";
   const qbankUpdateTime = formatQbankUpdateTime(qbankLastAt);
+  const archiveSummary = archivePreview
+    ? summarizeStudentArchive(archivePreview)
+    : null;
+  const archiveExportTime = archiveSummary?.exportedAt
+    ? new Date(archiveSummary.exportedAt).toLocaleString("zh-CN", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+    : "";
 
   if (authExpired) {
     return <AuthExpiredNotice detail="登录失效后不会清除管理员口令，重新登录即可继续使用本页功能。" />;
@@ -581,6 +661,20 @@ export default function Settings() {
           <span>{admin ? "已进入管理员模式，点开可切换口令" : "输入口令直接进运营页"}</span>
         </button>
         )}
+        {(!user || user.role === "student") && (
+          <button
+            type="button"
+            className="settings-hub-card"
+            onClick={() => {
+              setActivePanel("archive");
+              setArchiveError("");
+              setArchiveStatus("");
+            }}
+          >
+            <strong>导入档案</strong>
+            <span>换手机或电脑时，粘贴或选择之前导出的 JSON 档案</span>
+          </button>
+        )}
         <button type="button" className="settings-hub-card" onClick={() => setActivePanel("sound")}>
           <strong>音效</strong>
           <span>{soundOn ? "已开启 · 点按钮有轻反馈" : "当前已关闭"}</span>
@@ -592,6 +686,89 @@ export default function Settings() {
           </button>
         )}
       </div>
+
+      {activePanel === "archive" && (
+        <Modal title="导入学习档案" onClose={closePanel} width={680}>
+          <p className="sm" style={{ marginTop: 0, color: "var(--ink-2)", lineHeight: 1.8 }}>
+            粘贴之前导出的 JSON，或从本机选择文件。先预览摘要，确认后才会覆盖这台设备上的学生作答、掌握度和学习记录；题库不会被覆盖。
+          </p>
+          <label className="field">
+            <span>档案 JSON</span>
+            <textarea
+              className="textarea"
+              rows={9}
+              value={archiveText}
+              onChange={(event) => changeArchiveText(event.target.value)}
+              placeholder="把 JSON 档案完整粘贴到这里"
+              spellCheck={false}
+            />
+          </label>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <label className="btn" style={{ cursor: "pointer" }}>
+              选择 JSON 文件
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={chooseArchiveFile}
+                style={{ display: "none" }}
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => previewArchive()}
+              disabled={!archiveText.trim() || archiveBusy}
+            >
+              预览档案
+            </button>
+          </div>
+
+          {archiveError && (
+            <div className="notice" role="alert" style={{ marginTop: 14, borderLeftColor: "var(--bad)" }}>
+              {archiveError}
+            </div>
+          )}
+
+          {archiveSummary && (
+            <div
+              className="notice"
+              style={{ marginTop: 14, borderLeftColor: "var(--accent)" }}
+            >
+              <strong>档案摘要</strong>
+              <div className="sm" style={{ marginTop: 8, lineHeight: 1.8 }}>
+                <div>昵称：{archiveSummary.nickname}</div>
+                <div>作答：{archiveSummary.attemptCount} 条</div>
+                <div>掌握度：{archiveSummary.masteryCount} 个知识点</div>
+                <div>导出时间：{archiveExportTime}</div>
+                <div>档案版本：{archiveSummary.version}</div>
+              </div>
+              <div className="xs" style={{ marginTop: 10, color: "var(--bad)" }}>
+                确认导入后，这台设备原有的学生作答和学习记录会被替换。
+              </div>
+            </div>
+          )}
+
+          {archiveStatus && (
+            <div className="sm" role="status" style={{ marginTop: 12, color: "var(--ok)" }}>
+              {archiveStatus}
+            </div>
+          )}
+
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 18 }}>
+            <button type="button" className="btn btn-quiet" onClick={closePanel} disabled={archiveBusy}>
+              取消
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={confirmArchiveImport}
+              disabled={!archivePreview || archiveBusy}
+            >
+              {archiveBusy ? "正在恢复…" : "确认导入并覆盖"}
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {syncVisible && activePanel === "sync" && (
         <Modal title="提交给老师" onClose={closePanel} width={600}>

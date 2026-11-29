@@ -8,6 +8,8 @@ import Hint from "../components/Hint";
 import DifficultyBar from "../components/DifficultyBar";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
 import { InstallAppLauncher as MobileAppEntry } from "../components/InstallApp";
+import Modal from "../components/Modal";
+import { archiveFileName, exportStudentArchive } from "../lib/archive";
 
 function Curve({ curve = [] }) {
   const width = 600;
@@ -56,7 +58,7 @@ function Curve({ curve = [] }) {
 }
 
 export default function Profile() {
-  const { user, authExpired } = useApp();
+  const { user, authExpired, toast } = useApp();
   const nav = useNavigate();
   const [profile, setProfile] = useState(null);
   const [profileFor, setProfileFor] = useState(null);
@@ -65,6 +67,9 @@ export default function Profile() {
   const [bookCounts, setBookCounts] = useState({ wrong: null, favorite: null });
   const [tick, setTick] = useState(0);
   const [topicsExpanded, setTopicsExpanded] = useState(false);
+  const [archiveBusy, setArchiveBusy] = useState("");
+  const [archiveStatus, setArchiveStatus] = useState("");
+  const [archiveFallback, setArchiveFallback] = useState("");
   const llm = getLlm();
 
   useEffect(() => {
@@ -133,6 +138,85 @@ export default function Profile() {
   }, [profile]);
   const weakest = sortedTopics[0] || null;
 
+  const archiveText = async () => {
+    const archive = await exportStudentArchive(user);
+    return {
+      archive,
+      text: JSON.stringify(archive, null, 2),
+    };
+  };
+
+  const downloadArchive = async () => {
+    if (archiveBusy) return;
+    setArchiveBusy("download");
+    setArchiveStatus("");
+    try {
+      const { archive, text } = await archiveText();
+      const blob = new Blob([text], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = archiveFileName(archive.account, archive.exportedAt);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setArchiveStatus(`已生成 ${archive.attempts.length} 条作答记录的档案`);
+      toast("档案已生成，请保存到本机");
+    } catch (e) {
+      setArchiveStatus(e.message || "导出失败，请重试");
+      toast(e.message || "导出失败，请重试");
+    } finally {
+      setArchiveBusy("");
+    }
+  };
+
+  const copyArchive = async () => {
+    if (archiveBusy) return;
+    setArchiveBusy("copy");
+    setArchiveStatus("");
+    try {
+      const { text } = await archiveText();
+      let copied = false;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          copied = true;
+        }
+      } catch {
+        copied = false;
+      }
+      if (!copied) {
+        const area = document.createElement("textarea");
+        try {
+          area.value = text;
+          area.setAttribute("readonly", "");
+          area.style.position = "fixed";
+          area.style.opacity = "0";
+          document.body.appendChild(area);
+          area.select();
+          copied = document.execCommand("copy");
+        } catch {
+          copied = false;
+        } finally {
+          area.remove();
+        }
+      }
+      if (copied) {
+        setArchiveStatus("已复制到剪贴板，可粘贴保存到备忘录");
+        toast("档案已复制到剪贴板");
+      } else {
+        setArchiveStatus("请在弹窗中手动复制档案");
+        setArchiveFallback(text);
+      }
+    } catch (e) {
+      setArchiveStatus(e.message || "复制失败，请重试");
+      toast(e.message || "复制失败，请重试");
+    } finally {
+      setArchiveBusy("");
+    }
+  };
+
   if (authExpired) {
     return <AuthExpiredNotice detail="这次登录已经过期，档案不会继续显示旧数据。" />;
   }
@@ -197,6 +281,45 @@ export default function Profile() {
         <p className="lead" style={{ marginTop: 10 }}>
           {summaryText ? <Markdown text={summaryText} /> : "还没有画像文字。"}
         </p>
+      </div>
+
+      <div
+        className="notice"
+        style={{
+          marginTop: 18,
+          display: "grid",
+          gap: 12,
+          borderLeftColor: "var(--accent)",
+        }}
+      >
+        <div>
+          <strong>换设备？把学习档案带过去</strong>
+          <div className="sm dim" style={{ marginTop: 5, lineHeight: 1.7 }}>
+            下载 JSON，或在手机上复制到剪贴板。档案含账号恢复信息，请只保存在自己的设备上；不含题库。
+          </div>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={downloadArchive}
+            disabled={Boolean(archiveBusy)}
+          >
+            {archiveBusy === "download" ? "正在打包…" : "导出我的档案"}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={copyArchive}
+            disabled={Boolean(archiveBusy)}
+          >
+            {archiveBusy === "copy" ? "正在复制…" : "复制到剪贴板"}
+          </button>
+          <Link className="btn btn-quiet" to="/settings">
+            去设置导入
+          </Link>
+        </div>
+        {archiveStatus && <span className="xs dim" role="status">{archiveStatus}</span>}
       </div>
 
       <div className="book-entry-row">
@@ -345,6 +468,27 @@ export default function Profile() {
       <Curve curve={profile.curve} />
 
       <MobileAppEntry className="btn btn-sm btn-quiet profile-install-entry" />
+
+      {archiveFallback && (
+        <Modal title="手动复制档案" onClose={() => setArchiveFallback("")} width={720}>
+          <p className="sm" style={{ marginTop: 0, color: "var(--ink-2)" }}>
+            浏览器没有允许自动写入剪贴板。下面已选中全部内容，请长按或按 Ctrl+C 复制。
+          </p>
+          <textarea
+            className="textarea"
+            rows={14}
+            readOnly
+            autoFocus
+            value={archiveFallback}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
+            <button type="button" className="btn btn-primary" onClick={() => setArchiveFallback("")}>
+              已复制
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

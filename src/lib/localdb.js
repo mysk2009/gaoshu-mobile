@@ -191,6 +191,72 @@ export async function setMeta(key, value) {
   return value
 }
 
+export async function getAllMeta() {
+  const db = await openDb()
+  const store = db.transaction('meta', 'readonly').objectStore('meta')
+  return requestAsPromise(store.getAll())
+}
+
+export async function replaceStudentArchive({
+  attempts,
+  mastery,
+  metaRecords,
+  metaKeysToClear = [],
+}) {
+  if (!Array.isArray(attempts) || !Array.isArray(metaRecords)) {
+    throw new TypeError('档案恢复数据格式不正确')
+  }
+  if (!mastery || typeof mastery !== 'object' || Array.isArray(mastery)) {
+    throw new TypeError('档案掌握度格式不正确')
+  }
+
+  const db = await openDb()
+  const transaction = db.transaction(
+    ['attempts', 'mastery', 'meta'],
+    'readwrite',
+  )
+  const attemptsStore = transaction.objectStore('attempts')
+  const masteryStore = transaction.objectStore('mastery')
+  const metaStore = transaction.objectStore('meta')
+
+  try {
+    attemptsStore.clear()
+    masteryStore.clear()
+    for (const key of metaKeysToClear) {
+      if (key) metaStore.delete(key)
+    }
+
+    for (const attempt of attempts) {
+      attemptsStore.put(attempt)
+    }
+    for (const [kp, value] of Object.entries(mastery)) {
+      masteryStore.put({
+        kp,
+        value,
+        updatedAt: new Date().toISOString(),
+      })
+    }
+    for (const record of metaRecords) {
+      if (!record?.key) continue
+      metaStore.put({ key: record.key, value: record.value })
+    }
+
+    await transactionAsPromise(transaction)
+    return {
+      attempts: attempts.length,
+      mastery: Object.keys(mastery).length,
+      meta: metaRecords.length,
+    }
+  } catch (error) {
+    try {
+      transaction.abort()
+    } catch {
+      // A native IndexedDB error may have already aborted the transaction.
+    }
+    throw new Error(`恢复档案失败，已回滚：${error?.message || '未知数据库错误'}`)
+  }
+}
+
 export async function applyCloudChanges(changes, cloudSeq) {
   if (!Array.isArray(changes)) {
     throw new TypeError('applyCloudChanges 需要改动数组')
