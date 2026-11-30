@@ -19,9 +19,99 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <title>大学数学学科题目推荐系统</title>
+    <style>
+      html,
+      body,
+      #root {
+        min-height: 100%;
+        margin: 0;
+        background-color: #f3f5f4;
+      }
+
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        gap: 18px;
+        color: #6a6f78;
+        background-color: #f3f5f4;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        opacity: 1;
+        transition: opacity 350ms ease;
+      }
+
+      #boot-splash.boot-splash--out {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .boot-splash-mark {
+        display: grid;
+        width: 68px;
+        height: 68px;
+        place-items: center;
+        border-radius: 19px;
+        background: #2b5b84;
+      }
+
+      .boot-splash-mark svg {
+        width: 50px;
+        height: 50px;
+        overflow: visible;
+        fill: none;
+        stroke: #fff;
+        stroke-width: 5.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .boot-splash-mark path {
+        animation: boot-splash-draw 1.2s cubic-bezier(.55, 0, .25, 1) forwards;
+      }
+
+      .boot-splash-label {
+        font-size: 12px;
+        line-height: 1.5;
+        letter-spacing: .04em;
+      }
+
+      @keyframes boot-splash-draw {
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash {
+          transition-duration: 1ms;
+        }
+
+        .boot-splash-mark path {
+          animation: none;
+          stroke-dashoffset: 0;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="boot-splash" aria-hidden="true">
+      <div class="boot-splash-mark">
+        <svg viewBox="0 0 64 64" focusable="false">
+          <path
+            d="M43.5 14.5c-5.1-5.8-12.8-1.8-11.2 5.9l6.2 27.7c1.2 5.4-4.3 8.6-8.4 5.1"
+            pathLength="1"
+            stroke-dasharray="1"
+            stroke-dashoffset="1"
+          />
+        </svg>
+      </div>
+      <div class="boot-splash-label">正在加载…</div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

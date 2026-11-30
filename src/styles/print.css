@@ -1,7 +1,142 @@
 .print-sheet-header,
-.print-answer-block,
-.local-print-sheet {
+.print-answer-block {
   display: none;
+}
+
+.local-print-sheet {
+  display: block;
+  box-sizing: border-box;
+  padding: 45px 49px 53px;
+  color: #000;
+  background: #fff;
+  box-shadow: none;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.local-print-sheet *,
+.local-print-sheet *::before,
+.local-print-sheet *::after,
+.local-print-page,
+.local-print-page *,
+.local-print-page *::before,
+.local-print-page *::after {
+  box-sizing: border-box;
+}
+
+.local-print-page {
+  display: block;
+  width: 794px;
+  height: 1123px;
+  padding: 45px 49px 53px;
+  overflow: hidden;
+  color: #000;
+  background: #fff;
+  box-shadow: none;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.local-print-header {
+  margin: 0 0 7mm;
+  padding: 0 0 5mm;
+  border-bottom: 1.2pt solid #000;
+}
+
+.local-print-header > span {
+  display: block;
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.local-print-header h1 {
+  margin: 4mm 0 0;
+  font-family: "Songti SC", "STSong", "SimSun", Georgia, serif;
+  font-size: 20pt;
+  line-height: 1.3;
+}
+
+.local-print-header p {
+  margin: 6mm 0 0;
+  font-size: 10pt;
+}
+
+.local-print-item {
+  display: grid;
+  margin: 0 0 7mm;
+  padding: 0 0 6mm;
+  grid-template-columns: 12mm minmax(0, 1fr);
+  gap: 3mm;
+  border-bottom: .6pt solid #aaa;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.local-print-item:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.local-print-order {
+  padding-top: 1mm;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 10pt;
+  font-weight: 700;
+}
+
+.local-print-copy {
+  min-width: 0;
+}
+
+.local-print-meta {
+  display: flex;
+  margin-bottom: 3mm;
+  flex-wrap: wrap;
+  gap: 2mm;
+  color: #222;
+  font-size: 8.5pt;
+}
+
+.local-print-stem {
+  color: #000;
+  font-family: "Songti SC", "STSong", "SimSun", Georgia, serif;
+  font-size: 12pt;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.local-print-stem .katex,
+.local-print-stem .formula-inline,
+.local-print-stem .formula-display,
+.local-print-solution .katex {
+  max-width: none !important;
+  overflow: visible !important;
+  color: #000 !important;
+}
+
+.local-print-answer-space {
+  display: block;
+  height: var(--answer-height, 42mm);
+  margin-top: 5mm;
+  padding: 2.5mm;
+  border: .7pt solid #777;
+  color: #777;
+  font-size: 8pt;
+}
+
+.local-print-solution {
+  margin-top: 4mm;
+  padding: 3mm;
+  border: .6pt solid #aaa;
+  color: #111;
+  font-size: 10pt;
+  line-height: 1.65;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.local-print-steps {
+  margin-top: 2mm;
 }
 
 @media print {
@@ -34,113 +169,13 @@
 
   .local-print-sheet {
     display: block !important;
+    position: static !important;
+    left: auto !important;
+    width: auto !important;
+    padding: 0;
     color: #000;
     background: #fff;
     font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
-  }
-
-  .local-print-header {
-    margin: 0 0 7mm;
-    padding: 0 0 5mm;
-    border-bottom: 1.2pt solid #000;
-  }
-
-  .local-print-header > span {
-    display: block;
-    font-size: 8pt;
-    font-weight: 700;
-    letter-spacing: .12em;
-  }
-
-  .local-print-header h1 {
-    margin: 4mm 0 0;
-    font-family: "Songti SC", "STSong", "SimSun", Georgia, serif;
-    font-size: 20pt;
-    line-height: 1.3;
-  }
-
-  .local-print-header p {
-    margin: 6mm 0 0;
-    font-size: 10pt;
-  }
-
-  .local-print-item {
-    display: grid;
-    margin: 0 0 7mm;
-    padding: 0 0 6mm;
-    grid-template-columns: 12mm minmax(0, 1fr);
-    gap: 3mm;
-    border-bottom: .6pt solid #aaa;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-
-  .local-print-item:last-child {
-    margin-bottom: 0;
-    padding-bottom: 0;
-    border-bottom: 0;
-  }
-
-  .local-print-order {
-    padding-top: 1mm;
-    font-family: "SFMono-Regular", Consolas, monospace;
-    font-size: 10pt;
-    font-weight: 700;
-  }
-
-  .local-print-copy {
-    min-width: 0;
-  }
-
-  .local-print-meta {
-    display: flex;
-    margin-bottom: 3mm;
-    flex-wrap: wrap;
-    gap: 2mm;
-    color: #222;
-    font-size: 8.5pt;
-  }
-
-  .local-print-stem {
-    color: #000;
-    font-family: "Songti SC", "STSong", "SimSun", Georgia, serif;
-    font-size: 12pt;
-    line-height: 1.75;
-    overflow-wrap: anywhere;
-  }
-
-  .local-print-stem .katex,
-  .local-print-stem .formula-inline,
-  .local-print-stem .formula-display,
-  .local-print-solution .katex {
-    max-width: none !important;
-    overflow: visible !important;
-    color: #000 !important;
-  }
-
-  .local-print-answer-space {
-    display: block;
-    height: var(--answer-height, 42mm);
-    margin-top: 5mm;
-    padding: 2.5mm;
-    border: .7pt solid #777;
-    color: #777;
-    font-size: 8pt;
-  }
-
-  .local-print-solution {
-    margin-top: 4mm;
-    padding: 3mm;
-    border: .6pt solid #aaa;
-    color: #111;
-    font-size: 10pt;
-    line-height: 1.65;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-
-  .local-print-steps {
-    margin-top: 2mm;
   }
 
   .masthead,

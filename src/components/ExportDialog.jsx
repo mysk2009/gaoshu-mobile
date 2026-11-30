@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import html2canvas from "html2canvas";
+import { jsPDF } from "jspdf";
 import { Link } from "react-router-dom";
 import Modal from "./Modal";
 import DifficultyBar from "./DifficultyBar";
@@ -11,6 +13,105 @@ import { play } from "../lib/sound";
 
 const MODES = [["paper", "题卷"], ["answer", "答案卷"], ["both", "题卷 + 答案"]];
 const PER_PAGE = [2, 3, 4, 6];
+const A4_WIDTH_PX = 794;
+const A4_HEIGHT_PX = 1123;
+const A4_WIDTH_MM = 210;
+const A4_HEIGHT_MM = 297;
+const EXPORT_SCALE = 2;
+const PAGE_PADDING_TOP = 45;
+const PAGE_PADDING_BOTTOM = 53;
+
+const waitForPaint = async () => {
+  await new Promise((resolve) => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(resolve);
+    });
+  });
+  if (document.fonts?.ready) await document.fonts.ready;
+  await new Promise((resolve) => window.setTimeout(resolve, 100));
+};
+
+const exportFileName = (date = new Date()) => {
+  const pad = (value) => String(value).padStart(2, "0");
+  const stamp = [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+    "_",
+    pad(date.getHours()),
+    pad(date.getMinutes()),
+  ].join("");
+  return `高数练习单_${stamp}.pdf`;
+};
+
+const downloadBlob = (blob, fileName) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+};
+
+const outerHeight = (element) => {
+  const style = window.getComputedStyle(element);
+  return (
+    element.getBoundingClientRect().height +
+    (Number.parseFloat(style.marginTop) || 0) +
+    (Number.parseFloat(style.marginBottom) || 0)
+  );
+};
+
+const buildPdfPages = (sheet, perPage) => {
+  const header = sheet.querySelector(".local-print-header");
+  const itemNodes = [...sheet.querySelectorAll(".local-print-item")];
+  const contentHeight = A4_HEIGHT_PX - PAGE_PADDING_TOP - PAGE_PADDING_BOTTOM;
+  const pageGroups = [];
+  let currentItems = [];
+  let currentHeight = header ? outerHeight(header) : 0;
+
+  itemNodes.forEach((item) => {
+    const itemHeight = outerHeight(item);
+    const reachedPerPage = currentItems.length >= perPage;
+    const wouldOverflow =
+      currentItems.length > 0 && currentHeight + itemHeight > contentHeight;
+
+    if (reachedPerPage || wouldOverflow) {
+      pageGroups.push(currentItems);
+      currentItems = [];
+      currentHeight = 0;
+    }
+
+    currentItems.push(item);
+    currentHeight += itemHeight;
+  });
+  if (currentItems.length > 0) pageGroups.push(currentItems);
+  if (pageGroups.length === 0) pageGroups.push([]);
+
+  const captureRoot = document.createElement("div");
+  Object.assign(captureRoot.style, {
+    position: "fixed",
+    left: "-99999px",
+    top: "0",
+    width: `${A4_WIDTH_PX}px`,
+    background: "#fff",
+  });
+
+  const pages = pageGroups.map((items, pageIndex) => {
+    const page = document.createElement("section");
+    page.className = "local-print-page";
+    page.dataset.pdfPage = String(pageIndex + 1);
+    if (pageIndex === 0 && header) page.appendChild(header.cloneNode(true));
+    items.forEach((item) => page.appendChild(item.cloneNode(true)));
+    captureRoot.appendChild(page);
+    return page;
+  });
+  document.body.appendChild(captureRoot);
+  return { captureRoot, pages };
+};
 
 /** 导出 PDF 的参数面板：模式 / 每页几道 / 留白行数 / 只导指定难度 */
 export default function ExportDialog({ ids = [], title = "导出 PDF", userId, onClose, defaultMode = "paper" }) {
@@ -23,21 +124,80 @@ export default function ExportDialog({ ids = [], title = "导出 PDF", userId, o
   const [err, setErr] = useState("");
   const [errExpired, setErrExpired] = useState(false);
   const [printData, setPrintData] = useState(null);
+  const printSheetRef = useRef(null);
 
   useEffect(() => {
     if (!printData) return undefined;
     let cancelled = false;
-    const frame = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
+
+    const createPdf = async () => {
+      try {
+        await waitForPaint();
         if (cancelled) return;
-        window.print();
+
+        const sheet = printSheetRef.current;
+        if (!sheet) throw new Error("没有找到可导出的练习单内容");
+
+        const { captureRoot, pages } = buildPdfPages(
+          sheet,
+          Math.max(1, Number(printData.perPage) || 1),
+        );
+
+        try {
+          const pdf = new jsPDF({
+            orientation: "portrait",
+            unit: "mm",
+            format: "a4",
+            compress: true,
+          });
+
+          for (let index = 0; index < pages.length; index += 1) {
+            const pageCanvas = await html2canvas(pages[index], {
+              backgroundColor: "#ffffff",
+              logging: false,
+              scale: EXPORT_SCALE,
+              useCORS: true,
+              width: A4_WIDTH_PX,
+              height: A4_HEIGHT_PX,
+            });
+            if (cancelled) return;
+
+            if (index > 0) pdf.addPage();
+            pdf.addImage(
+              pageCanvas.toDataURL("image/jpeg", 0.94),
+              "JPEG",
+              0,
+              0,
+              A4_WIDTH_MM,
+              A4_HEIGHT_MM,
+              undefined,
+              "FAST",
+            );
+          }
+
+          downloadBlob(pdf.output("blob"), exportFileName());
+        } finally {
+          captureRoot.remove();
+        }
+
+        setPrintData(null);
         setBusy(false);
-        toast("已打开系统打印，请选择“存储为 PDF”");
-      });
-    });
+        play("ok");
+        toast("已生成 PDF，请在手机的通知栏或“下载”里查看");
+      } catch (error) {
+        if (cancelled) return;
+        const message = error?.message || "未知错误";
+        setPrintData(null);
+        setBusy(false);
+        setErr(`生成 PDF 失败：${message}`);
+        play("warn");
+        toast(`生成 PDF 失败：${message}`);
+      }
+    };
+
+    createPdf();
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(frame);
     };
   }, [printData, toast]);
 
@@ -45,6 +205,7 @@ export default function ExportDialog({ ids = [], title = "导出 PDF", userId, o
     setLevels((s) => (s.includes(lv) ? s.filter((x) => x !== lv) : [...s, lv]));
 
   const run = async () => {
+    if (busy) return;
     setBusy(true); setErr(""); setErrExpired(false);
     try {
       const localQuestions = await getQuestions();
@@ -67,9 +228,9 @@ export default function ExportDialog({ ids = [], title = "导出 PDF", userId, o
         throw new Error("没有找到可打印的题目，请重新选题后再试");
       }
 
-      play("ok");
       setPrintData({
         items,
+        perPage,
         mode,
         blank,
         title: mode === "answer"
@@ -81,6 +242,7 @@ export default function ExportDialog({ ids = [], title = "导出 PDF", userId, o
       setErr(e.message);
       setErrExpired(api.isAuthExpired(e));
       setBusy(false);
+      toast(`生成 PDF 失败：${e.message || "未知错误"}`);
     }
   };
 
@@ -139,7 +301,7 @@ export default function ExportDialog({ ids = [], title = "导出 PDF", userId, o
 
       <div style={{ display: "flex", gap: 8, marginTop: 20 }}>
         <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={run} disabled={busy || ids.length === 0}>
-          {busy ? "正在排版…" : `生成 PDF（${ids.length} 道）`}
+          {busy ? "正在生成 PDF…" : `生成 PDF（${ids.length} 道）`}
         </button>
         <button type="button" className="btn" onClick={onClose}>取消</button>
       </div>
@@ -147,9 +309,16 @@ export default function ExportDialog({ ids = [], title = "导出 PDF", userId, o
 
     {printData && createPortal(
       <section
+        ref={printSheetRef}
         className="local-print-sheet"
         aria-label="待打印练习单"
-        style={{ "--answer-height": `${Math.max(20, printData.blank * 7)}mm` }}
+        style={{
+          "--answer-height": `${Math.max(20, printData.blank * 7)}mm`,
+          left: "-99999px",
+          position: "fixed",
+          top: 0,
+          width: `${A4_WIDTH_PX}px`,
+        }}
       >
         <header className="local-print-header">
           <span>GAOSHU MOBILE · PRACTICE SHEET</span>

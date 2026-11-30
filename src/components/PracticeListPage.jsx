@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import Formula from './Formula'
+import ExportDialog from './ExportDialog'
 import { getAttempts, getMeta } from '../lib/localdb'
 
 const TYPE_LABELS = {
@@ -29,6 +30,7 @@ export default function PracticeListPage({
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
   const [generating, setGenerating] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -275,7 +277,8 @@ export default function PracticeListPage({
         <button
           type="button"
           className="primary-button print-export-button"
-          onClick={() => window.print()}
+          onClick={() => setExportOpen(true)}
+          disabled={items.length === 0}
         >
           导出 PDF
         </button>
@@ -289,8 +292,17 @@ export default function PracticeListPage({
         </button>
       </div>
       <p className="print-tip">
-        手机上选择「分享 → 打印 → 存储为 PDF」，即可保存当前练习单。
+        导出会把当前练习单生成一个 PDF 文件，存到手机的“下载”里。
       </p>
+
+      {exportOpen && (
+        <ExportDialog
+          ids={items.map((item) => item.id)}
+          title="导出当前练习单"
+          defaultMode="paper"
+          onClose={() => setExportOpen(false)}
+        />
+      )}
     </main>
   )
 }
