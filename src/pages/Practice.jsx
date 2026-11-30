@@ -29,7 +29,7 @@ const PRACTICE_CLOCK_KEY = "gs_practice_clock";
 const IDLE_PAUSE_MS = 2 * 60 * 1000;
 const formatReason = (value) => {
   const chars = Array.from(String(value || ""));
-  return chars.length > 24 ? `${chars.slice(0, 24).join("")}…` : chars.join("");
+  return chars.length > 60 ? `${chars.slice(0, 60).join("")}…` : chars.join("");
 };
 const practiceSetId = (ids) => (Array.isArray(ids) ? ids.map(String).join("|") : "");
 
@@ -88,6 +88,9 @@ function Setup() {
       const r = await api.recommend(user ? user.user_id : undefined, n);
       let ids = (r.practice || []).map((x) => x.id);
       let why = {};
+      let whyMode = "rules";
+      let aiMode = r.mode || "rules";
+      let aiPickedCount = 0;
       (r.practice || []).forEach((item) => {
         if (item.reason) why[item.id] = item.reason;
       });
@@ -109,6 +112,9 @@ function Setup() {
           if (!ai.fallback && (ai.picked || []).length) {
             const pickedIds = ai.picked.map((x) => x.id);
             ids = [...pickedIds, ...ids.filter((i) => !pickedIds.includes(i))].slice(0, n);
+            whyMode = "ai";
+            aiMode = ai.mode || "ai";
+            aiPickedCount = pickedIds.length;
             ai.picked.forEach((x) => { why[x.id] = x.why; });
             const fill = Math.max(0, ids.length - pickedIds.length);
             notices.push(fill === 0
@@ -127,7 +133,16 @@ function Setup() {
           notices.push("AI 精选没成功，已退回规则排序。");
         }
       }
-      setPractice({ ids, index: 0, source: "系统练习单", why, notices });
+      setPractice({
+        ids,
+        index: 0,
+        source: "系统练习单",
+        why,
+        whyMode,
+        aiMode,
+        aiPickedCount,
+        notices,
+      });
       nav(`/practice/${ids[0]}`);
     } catch (e) {
       setErr(e.message);
@@ -686,8 +701,11 @@ function Question({ id }) {
       </div>
 
       {session.why && session.why[q.id] && (
-        <div className="notice" style={{ marginBottom: 10, borderLeftColor: "var(--accent)" }}>
-          推这道：{formatReason(session.why[q.id])}
+        <div className="practice-reason">
+          <span className="practice-reason-label">
+            {session.whyMode === "ai" ? "AI 推荐理由" : "推荐理由"}
+          </span>
+          <span>{formatReason(session.why[q.id])}</span>
         </div>
       )}
 

@@ -144,6 +144,23 @@
   gap: 12px;
 }
 
+.practice-reason {
+  display: flex;
+  margin: -2px 0 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: var(--xs);
+  line-height: 1.55;
+}
+
+.practice-reason-label {
+  flex: none;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
 .practice-question-page .stem-block {
   line-height: 1.8;
 }

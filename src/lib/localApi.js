@@ -24,6 +24,7 @@ import {
 import {
   explainQuestion,
   followupQuestion,
+  pickQuestions,
   readLlmConfig,
 } from "./llm.js";
 import { getUser } from "./store.js";
@@ -1313,11 +1314,11 @@ async function localRequest(path, options = {}) {
     return { text: answer.text, fallback: false };
   }
   if (pathname === "/api/ai/recommend") {
-    const picked = asArray(body.candidates).slice(0, number(body.want, 8)).map((item) => ({
-      id: String(item.id),
-      why: item.reason || "按本地推荐算法选出的薄弱知识点题目。",
-    }));
-    return { picked, fallback: false };
+    return pickQuestions(
+      body.candidates,
+      body.profile_summary,
+      number(body.want, 8),
+    );
   }
   if (pathname === "/api/ai/profile_text") {
     const summary = await profileSummary(userId);

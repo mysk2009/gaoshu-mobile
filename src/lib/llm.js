@@ -205,3 +205,93 @@ export async function followupQuestion(question, history, userText, signal) {
   }
   return { text: String(content).trim() }
 }
+
+/**
+ * Let the model rank candidates that the local rule engine has already found.
+ * Only lightweight metadata is sent; question stems, answers and solutions stay
+ * on the device.
+ */
+export async function pickQuestions(candidates, profileSummary, want = 8, signal) {
+  const config = readLlmConfig()
+  if (!config.key) {
+    return { mode: 'rules', fallback: true, code: 'no_key', picked: [] }
+  }
+
+  const candidateRows = []
+  const allowed = new Set()
+  for (const item of Array.isArray(candidates) ? candidates : []) {
+    const id = String(item?.id ?? '').trim()
+    if (!id || allowed.has(id)) continue
+    allowed.add(id)
+    candidateRows.push({
+      id,
+      kp: String(item?.kp ?? item?.kp_main ?? ''),
+      p_correct: Number(item?.p_correct),
+      tag: String(item?.tag ?? ''),
+    })
+  }
+
+  const count = Math.max(0, Math.min(30, Number.parseInt(want, 10) || 0))
+  if (!candidateRows.length || !count) {
+    return { mode: 'rules', fallback: true, code: 'llm_error', picked: [] }
+  }
+
+  const systemPrompt = [
+    '你是考研数学练习单选题助手。输入是本地规则算法已经筛过的候选题摘要，不是完整题库。',
+    '请按“补缺口优先、避免重复、兼顾难度梯度”的原则挑题。',
+    `必须从候选 id 中挑满 ${Math.min(count, candidateRows.length)} 道，不得编造候选之外的 id。`,
+    '每道题给一句不超过 30 个中文字符的理由，说明为什么现在练它。',
+    '只输出严格 JSON，不要 Markdown 代码块、解释或额外文字。',
+    '输出格式必须是：{"picked":[{"id":"候选id","why":"一句话理由"}]}',
+  ].join('\n')
+  const userPrompt = [
+    `目标题数：${count}`,
+    `档案摘要：${JSON.stringify(profileSummary || {})}`,
+    `候选题摘要：${JSON.stringify(candidateRows)}`,
+  ].join('\n\n')
+
+  try {
+    const base = validatedBase(config.base)
+    const response = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${config.key}`,
+      },
+      body: JSON.stringify({
+        model: config.model || DEFAULT_LLM_MODEL,
+        stream: false,
+        temperature: 0.2,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+      }),
+    })
+
+    if (!response.ok) throw await chatRequestError(response)
+    const data = await response.json()
+    const content = String(data?.choices?.[0]?.message?.content || '').trim()
+    if (!content) throw new Error('模型没有返回选题结果')
+
+    const parsed = JSON.parse(content)
+    if (!Array.isArray(parsed?.picked)) throw new Error('选题结果缺少 picked 数组')
+
+    const seen = new Set()
+    const picked = []
+    for (const item of parsed.picked) {
+      const id = String(item?.id ?? '').trim()
+      const why = String(item?.why ?? '').trim()
+      if (!allowed.has(id) || seen.has(id) || !why) continue
+      seen.add(id)
+      picked.push({ id, why: Array.from(why).slice(0, 30).join('') })
+      if (picked.length >= count) break
+    }
+    if (!picked.length) throw new Error('选题结果没有有效候选')
+    return { mode: 'ai', fallback: false, picked }
+  } catch {
+    return { mode: 'rules', fallback: true, code: 'llm_error', picked: [] }
+  }
+}
