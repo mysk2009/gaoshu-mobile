@@ -1,9 +1,10 @@
-const CACHE_NAME = 'gaoshu-mobile-v7'
+const CACHE_NAME = 'gaoshu-mobile-v8'
 const CACHE_PREFIX = 'gaoshu-mobile-'
 const SKIP_WAITING_MESSAGE = 'SKIP_WAITING'
 const ROOT_URL = new URL('./', self.location.href)
 const INDEX_URL = new URL('index.html', ROOT_URL).href
 const SEED_URL = new URL('seed-questions.json', ROOT_URL).href
+const SEED_VERSION_URL = new URL('seed-version.json', ROOT_URL).href
 const APP_SHELL_URLS = [
   'manifest.webmanifest',
   'icons/icon-192.png',
@@ -90,7 +91,7 @@ async function prepareInstallCache() {
     const cache = await caches.open(CACHE_NAME)
     await Promise.allSettled([
       cacheBuildAssets(cache),
-      cacheOne(cache, SEED_URL),
+      cacheOne(cache, SEED_VERSION_URL),
       ...APP_SHELL_URLS.map((url) => cacheOne(cache, url)),
     ])
   } catch (error) {

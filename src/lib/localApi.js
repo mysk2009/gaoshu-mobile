@@ -4,6 +4,7 @@ import {
   getAttempts,
   getMeta,
   getQuestions,
+  mergeSeedQuestions,
   openDb,
   putQuestions,
   setMeta,
@@ -36,6 +37,7 @@ const CLASSES_KEY = "localClasses";
 const ROSTER_PREFIX = "roster:";
 const DIAGNOSTIC_SUBMITTED_PREFIX = "diagnosticSubmitted:";
 const TRANSIENT_PREFIX = "__upload:";
+const SEED_VERSION_KEY = "seedVersion";
 
 let libraryPromise;
 const transientUploads = new Map();
@@ -134,29 +136,111 @@ function isVisible(question) {
     Boolean(question.kp_main);
 }
 
+function normalizeSeedVersion(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const version = text(value.version);
+  const count = number(value.count, -1);
+  if (!version || !Number.isInteger(count) || count <= 0) return null;
+  const sha256 = text(value.sha256).toLowerCase();
+  return {
+    version,
+    count,
+    ...(sha256 ? { sha256 } : {}),
+  };
+}
+
+function sameSeedVersion(localValue, remoteValue) {
+  const local = normalizeSeedVersion(localValue);
+  const remote = normalizeSeedVersion(remoteValue);
+  if (!local || !remote) return false;
+  if (local.version !== remote.version || local.count !== remote.count) return false;
+  return (local.sha256 || "") === (remote.sha256 || "");
+}
+
+async function remoteSeedVersion() {
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}seed-version.json`, {
+      cache: "no-store",
+    });
+    if (!response.ok) return null;
+    return normalizeSeedVersion(await response.json());
+  } catch {
+    return null;
+  }
+}
+
+function bytesToHex(buffer) {
+  return [...new Uint8Array(buffer)]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function fetchSeedQuestions(seedVersion) {
+  const cacheKey = encodeURIComponent(
+    seedVersion.sha256 || `${seedVersion.version}-${seedVersion.count}`,
+  );
+  const response = await fetch(
+    `${import.meta.env.BASE_URL}seed-questions.json?v=${cacheKey}`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) {
+    throw new Error(`seed-questions.json HTTP ${response.status}`);
+  }
+
+  if (seedVersion.sha256 && globalThis.crypto?.subtle) {
+    const digest = await globalThis.crypto.subtle.digest(
+      "SHA-256",
+      await response.clone().arrayBuffer(),
+    );
+    if (bytesToHex(digest) !== seedVersion.sha256) {
+      throw new Error("seed-questions.json SHA-256 mismatch");
+    }
+  }
+
+  const seed = await response.json();
+  if (!Array.isArray(seed) || seed.length !== seedVersion.count) {
+    throw new Error("seed-questions.json count mismatch");
+  }
+  const ids = new Set(seed.map((item) => String(item?.id ?? "")).filter(Boolean));
+  if (ids.size !== seed.length) {
+    throw new Error("seed-questions.json contains missing or duplicate ids");
+  }
+  const questions = seed.map(normalizeQuestion).filter((item) => item.id && item.stem);
+  if (questions.length !== seed.length) {
+    throw new Error("seed-questions.json contains invalid questions");
+  }
+  return questions;
+}
+
+async function syncSeedLibrary() {
+  const seedVersion = await remoteSeedVersion();
+  if (!seedVersion) return null;
+
+  const [storedVersion, storedCount] = await Promise.all([
+    getMeta(SEED_VERSION_KEY),
+    countQuestions(),
+  ]);
+  if (storedCount > 0 && sameSeedVersion(storedVersion, seedVersion)) {
+    return { ...seedVersion, unchanged: true, count: storedCount };
+  }
+
+  const questions = await fetchSeedQuestions(seedVersion);
+  const result = await mergeSeedQuestions(questions, seedVersion);
+  console.info("[seed] merged", result, seedVersion);
+  return result;
+}
+
 async function ensureLibrary() {
   if (!libraryPromise) {
     libraryPromise = (async () => {
-      if ((await countQuestions()) > 0) return;
-      const response = await fetch(`${import.meta.env.BASE_URL}seed-questions.json`);
-      if (!response.ok) {
-        throw new Error(`本地题库种子加载失败（HTTP ${response.status}）`);
+      try {
+        return await syncSeedLibrary();
+      } catch (error) {
+        libraryPromise = undefined;
+        console.warn("[seed] sync skipped; local data kept", error);
+        return null;
       }
-      const seed = await response.json();
-      if (!Array.isArray(seed) || seed.length === 0) {
-        throw new Error("本地题库种子为空或格式不正确");
-      }
-      const questions = seed.map(normalizeQuestion).filter((item) => item.id && item.stem);
-      await putQuestions(questions);
-      await Promise.all([
-        setMeta("seeded", 1),
-        setMeta("questionCount", questions.length),
-        setMeta("seededAt", new Date().toISOString()),
-      ]);
-    })().catch((error) => {
-      libraryPromise = undefined;
-      throw error;
-    });
+    })();
   }
   return libraryPromise;
 }

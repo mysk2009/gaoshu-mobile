@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -15,6 +16,7 @@ const sourceRoot = resolve(projectRoot, '..', '..', 'gaoshu-recommender')
 const databasePath = resolve(sourceRoot, 'data', 'questions.db')
 const knowledgePath = resolve(sourceRoot, 'data', 'knowledge_points.json')
 const outputPath = resolve(projectRoot, 'public', 'seed-questions.json')
+const versionPath = resolve(projectRoot, 'public', 'seed-version.json')
 
 if (!existsSync(databasePath)) {
   throw new Error(`找不到源题库：${databasePath}`)
@@ -109,7 +111,17 @@ if (missingChapterMappings.size > 0) {
 }
 
 mkdirSync(dirname(outputPath), { recursive: true })
-writeFileSync(outputPath, `${JSON.stringify(questions)}\n`, 'utf8')
+const seedContent = JSON.stringify(questions)
+writeFileSync(outputPath, seedContent, 'utf8')
+writeFileSync(
+  versionPath,
+  `${JSON.stringify({
+    version: new Date().toISOString().slice(0, 10),
+    count: questions.length,
+    sha256: createHash('sha256').update(seedContent).digest('hex'),
+  }, null, 2)}\n`,
+  'utf8',
+)
 
 const chapterCounts = Object.fromEntries(
   Array.from(

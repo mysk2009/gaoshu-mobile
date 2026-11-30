@@ -106,6 +106,84 @@ export async function putQuestions(list) {
   return list.length
 }
 
+export async function mergeSeedQuestions(list, seedVersion) {
+  if (!Array.isArray(list)) {
+    throw new TypeError('mergeSeedQuestions requires an array')
+  }
+  if (!seedVersion || typeof seedVersion !== 'object') {
+    throw new TypeError('mergeSeedQuestions requires seed version metadata')
+  }
+
+  const uniqueQuestions = []
+  const remoteIds = new Set()
+  for (const question of list) {
+    const id = String(question?.id || '').trim()
+    if (!id || remoteIds.has(id)) continue
+    remoteIds.add(id)
+    uniqueQuestions.push(question)
+  }
+
+  const db = await openDb()
+  const readTransaction = db.transaction('questions', 'readonly')
+  const questionsStore = readTransaction.objectStore('questions')
+  const keysRequest = questionsStore.getAllKeys()
+  const countRequest = questionsStore.count()
+  const [existingKeys, beforeCount] = await Promise.all([
+    requestAsPromise(keysRequest),
+    requestAsPromise(countRequest),
+  ])
+  await transactionAsPromise(readTransaction)
+
+  const existingIds = new Set(existingKeys.map(String))
+  const missing = uniqueQuestions.filter((question) => !existingIds.has(String(question.id)))
+  let preservedRemote = 0
+  for (const id of existingIds) {
+    if (remoteIds.has(id)) preservedRemote += 1
+  }
+
+  const transaction = db.transaction(
+    ['questions', 'meta'],
+    'readwrite',
+  )
+  const writeQuestionsStore = transaction.objectStore('questions')
+  const metaStore = transaction.objectStore('meta')
+  const afterCount = beforeCount + missing.length
+  const now = new Date().toISOString()
+
+  try {
+    for (const question of missing) {
+      // add() aborts instead of overwriting if another tab inserts this id
+      // after the read transaction.
+      writeQuestionsStore.add(question)
+    }
+    metaStore.put({ key: 'seeded', value: 1 })
+    metaStore.put({ key: 'questionCount', value: afterCount })
+    metaStore.put({ key: 'seedVersion', value: seedVersion })
+    metaStore.put({ key: 'seedMergedAt', value: now })
+    if (beforeCount === 0) {
+      metaStore.put({ key: 'seededAt', value: now })
+    }
+
+    await transactionAsPromise(transaction)
+    return {
+      beforeCount,
+      afterCount,
+      added: missing.length,
+      preservedRemote,
+      localOnly: beforeCount - preservedRemote,
+    }
+  } catch (error) {
+    try {
+      transaction.abort()
+    } catch {
+      // The transaction may already have aborted after a duplicate id.
+    }
+    throw new Error(
+      `seed merge failed and was rolled back: ${error?.message || 'unknown database error'}`,
+    )
+  }
+}
+
 export async function getQuestions({ chapter, level, type } = {}) {
   const db = await openDb()
   const store = db.transaction('questions', 'readonly').objectStore('questions')
