@@ -47,6 +47,24 @@ export function optionLetter(index) {
   return Number.isInteger(index) && index >= 0 && index < 4 ? "ABCD"[index] : "";
 }
 
+export function normalizeChoiceAnswer(value) {
+  const text = String(value ?? "")
+    .trim()
+    .replace(/\$/g, "")
+    .replace(/[Ａ-Ｄａ-ｄ]/g, (char) =>
+      String.fromCharCode(char.charCodeAt(0) - 0xfee0))
+    .replace(/\\(?:mathrm|text|mathbf|operatorname)\s*\{([^{}]*)\}/g, "$1")
+    .replace(/\s+/g, "");
+  const match = /^[（(\[【]?([A-Da-d])[）)\]】]?[.．、,，:：。]?$/.exec(text);
+  return match ? match[1].toUpperCase() : text.toUpperCase();
+}
+
+export function isSingleChoiceCorrect(question, selectedIndex) {
+  const selected = optionLetter(selectedIndex);
+  return Boolean(selected) &&
+    normalizeChoiceAnswer(question?.answer) === selected;
+}
+
 export function isOptionSelected(selectedIndex, index) {
   return Number.isInteger(selectedIndex) && selectedIndex === index;
 }

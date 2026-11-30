@@ -19,7 +19,9 @@ import FavoriteButton from "../components/FavoriteButton";
 import Modal from "../components/Modal";
 import AutoDismissStatus from "../components/AutoDismissStatus";
 import { formatSource } from "../lib/source";
-import { isOptionSelected, normalizeOptions } from "../lib/options";
+import {
+  isOptionSelected, isSingleChoiceCorrect, normalizeOptions,
+} from "../lib/options";
 import { playForTarget } from "../lib/sound";
 
 const SIZES = [8, 10, 15, 20, 30];
@@ -402,6 +404,22 @@ function Question({ id }) {
     setPhase("judged");
   };
 
+  const chooseSingleOption = (index, event) => {
+    if (!q || decidedRef.current || saving || result) return;
+    freezeAttemptClock();
+    setSelIndex(index);
+    setPhase("judged");
+    decidedRef.current = true;
+    setDecided(true);
+    const correct = isSingleChoiceCorrect(q, index);
+    playFeedback(correct ? "correct" : "wrong", event.currentTarget);
+    if (correct) {
+      record("right", "none");
+    } else {
+      setNeedError(true);
+    }
+  };
+
   const persistAttempt = async (res, etype) => {
     if (!user) { setResult(res); setErrorType(etype); return; }
     attemptRef.current = { res, etype };
@@ -631,6 +649,7 @@ function Question({ id }) {
   if (!q) return <div className="container-narrow practice-page"><div className="loading">正在取题…</div></div>;
   const options = normalizeOptions(q.options);
   const answerLocked = saving || decided || !!result;
+  const autoGradedSingle = q.type === "single" && options.length > 0;
 
   return (
     <div
@@ -721,7 +740,8 @@ function Question({ id }) {
               {options.map((o, i) => (
                 <button key={i} type="button"
                   className={`option ${isOptionSelected(selIndex, i) ? "on" : ""}`}
-                  onClick={() => setSelIndex(i)}>
+                  aria-pressed={isOptionSelected(selIndex, i)}
+                  onClick={(event) => chooseSingleOption(i, event)}>
                   <em>{"ABCD"[i] || i + 1}</em>
                   <span style={{ flex: 1, minWidth: 0 }}><Formula text={o} /></span>
                 </button>
@@ -755,7 +775,7 @@ function Question({ id }) {
 
           <div className="practice-review">
             <div className="side-title">你做得怎么样</div>
-            {!answerLocked && (
+            {!autoGradedSingle && !answerLocked && (
               <div className="verdict">
                 <button type="button" className="btn btn-ok" data-sound="feedback"
                   data-feedback-type="correct" onClick={pickRight}>做对了</button>

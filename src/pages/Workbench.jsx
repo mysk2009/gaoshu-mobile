@@ -153,7 +153,7 @@ function roleCopy(role, user, total, chapters) {
   return {
     kicker: "高数练习",
     title: "把会做的题，变成真正掌握的题",
-    lead: "离线题库、个性化推荐、错题复习和学习档案都在手机里。",
+    lead: "离线题库、错题复习和学习档案都在手机里；练习推荐配好 Key 时由 AI 挑题并写明理由，没配 Key 就按掌握度排序。",
   };
 }
 

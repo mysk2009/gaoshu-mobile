@@ -1332,7 +1332,7 @@ async function localRequest(path, options = {}) {
       .filter(Boolean);
     return {
       text: weakest.length
-        ? `近期优先巩固：${weakest.join("、")}。档案与推荐均在设备本地计算。`
+        ? `近期优先巩固：${weakest.join("、")}。掌握度按遗忘曲线在本机计算，作答数据不上传；生成练习单时会交给 AI 从候选里挑题并写明理由，没配 Key 就按掌握度排序。`
         : "还没有足够的作答记录。先完成一套诊断卷，本机会生成学习画像。",
       fallback: false,
     };

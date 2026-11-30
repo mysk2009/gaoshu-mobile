@@ -21,6 +21,32 @@ import {
 } from "../lib/archive";
 
 const syncLocalMemory = new Map();
+const HIDDEN_TYPE_LABELS = {
+  single: "选择题",
+  blank: "填空题",
+  calc: "计算题",
+  proof: "证明题",
+};
+
+function hiddenStemPreview(value, maxLength = 72) {
+  const source = String(value || "").replace(/\s+/g, " ").trim();
+  if (source.length <= maxLength) return source;
+
+  const tokens = source.match(/\$\$[\s\S]+?\$\$|\$(?!\$)[^$]+?\$(?!\$)|[^$]+/g) || [source];
+  let preview = "";
+  for (const token of tokens) {
+    if (preview.length >= 40 && preview.length + token.length > maxLength) break;
+    if (!token.startsWith("$") && preview.length + token.length > maxLength) {
+      const remaining = maxLength - preview.length;
+      if (remaining > 0) preview += token.slice(0, remaining).trimEnd();
+      break;
+    }
+    preview += token;
+    if (preview.length >= maxLength) break;
+  }
+
+  return `${(preview || source.slice(0, maxLength)).trimEnd()}…`;
+}
 
 function readSyncLocal(key) {
   if (syncLocalMemory.has(key)) return syncLocalMemory.get(key);
@@ -1190,24 +1216,41 @@ export default function Settings() {
           {!hiddenLoading && !hiddenError && hiddenList.length === 0 && (
             <div className="dim sm" style={{ marginTop: 8 }}>还没有折叠的题。在题库点题卡上的「折叠」就会出现在这里。</div>
           )}
-          {!hiddenLoading && !hiddenError && hiddenList.map((item) => (
-            <div
-              key={item.id}
-              style={{
-                display: "flex", alignItems: "center", gap: 12,
-                padding: "10px 0", borderBottom: "1px solid var(--line)",
-              }}
-            >
-              <DifficultyBar level={item.level} />
-              <span className="xs num dim">{item.id}</span>
-              <span className="xs dim" style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                <Formula text={item.stem} />
-              </span>
-              <button type="button" className="btn btn-sm" onClick={() => restoreHidden(item.id)}>
-                恢复
-              </button>
+          {!hiddenLoading && !hiddenError && hiddenList.length > 0 && (
+            <div className="settings-hidden-list">
+              {hiddenList.map((item) => {
+                const level = Math.max(0, Math.min(5, Number(item.level) || 0));
+                const type = item.type || item.qtype;
+                return (
+                  <article className="settings-hidden-item" key={item.id}>
+                    <div className="settings-hidden-main">
+                      <div className="settings-hidden-meta">
+                        <span className="settings-hidden-id num">{item.id}</span>
+                        <span className="settings-hidden-difficulty">
+                          L{level}
+                          <DifficultyBar level={level} />
+                        </span>
+                        <span>{HIDDEN_TYPE_LABELS[type] || type || "未分类"}</span>
+                        <span className="settings-hidden-kp">
+                          {item.kp_main || item.kp || "知识点未标"}
+                        </span>
+                      </div>
+                      <div className="settings-hidden-stem">
+                        <Formula text={hiddenStemPreview(item.stem)} />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm settings-hidden-restore"
+                      onClick={() => restoreHidden(item.id)}
+                    >
+                      恢复
+                    </button>
+                  </article>
+                );
+              })}
             </div>
-          ))}
+          )}
           <div className="rule" style={{ margin: "32px 0" }} />
         </>
       )}

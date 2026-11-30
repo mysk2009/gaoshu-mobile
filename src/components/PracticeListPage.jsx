@@ -174,7 +174,7 @@ export default function PracticeListPage({
       <header className="practice-list-hero">
         <div>
           <span className="eyebrow">
-            {plan.mode === 'diagnostic' ? '新同学 · 诊断起点' : '按掌握度推荐'}
+            {plan.mode === 'diagnostic' ? '新同学 · 诊断起点' : '围绕掌握度组题'}
           </span>
           <h1>{allDone ? '这一单完成了' : `今日练习 · ${items.length} 道`}</h1>
           <p>

@@ -2,6 +2,17 @@ export const LLM_STORAGE_KEY = 'gs_llm'
 export const DEFAULT_LLM_BASE = 'https://api.deepseek.com'
 export const DEFAULT_LLM_MODEL = 'deepseek-chat'
 
+const MATH_ASSISTANT_SYSTEM_PROMPT = (
+  '你是一位中国大学高等数学助教，学生使用的是同济版《高等数学》上册。' +
+  '回答用中文，分步骤，术语准确，不编造题目条件。' +
+  '所有数学式子（包括题干、答案、解析中的公式、变量、集合、区间、极限和积分式）' +
+  '一律用 $...$ 行内 LaTeX 包裹；上下标只使用 ^{} / _{}，不要使用 Unicode 上下标。' +
+  '公式编号不要用 \\tag；行内公式里不许写编号，需要编号时在文字里写「式(1)」。' +
+  '填空横线统一写成「（　）」，不要输出下划线占位。' +
+  '不要输出 Markdown 代码围栏；要求 JSON 时只给裸 JSON 对象。' +
+  '不要输出全角乘号星、双美元公式定界符或竖排公式，确保中文和公式都不乱码。'
+)
+
 export const EXPLAIN_MODES = [
   {
     key: 'idea',
@@ -237,17 +248,16 @@ export async function pickQuestions(candidates, profileSummary, want = 8, signal
   }
 
   const systemPrompt = [
-    '你是考研数学练习单选题助手。输入是本地规则算法已经筛过的候选题摘要，不是完整题库。',
-    '请按“补缺口优先、避免重复、兼顾难度梯度”的原则挑题。',
-    `必须从候选 id 中挑满 ${Math.min(count, candidateRows.length)} 道，不得编造候选之外的 id。`,
-    '每道题给一句不超过 30 个中文字符的理由，说明为什么现在练它。',
-    '只输出严格 JSON，不要 Markdown 代码块、解释或额外文字。',
-    '输出格式必须是：{"picked":[{"id":"候选id","why":"一句话理由"}]}',
+    MATH_ASSISTANT_SYSTEM_PROMPT,
+    '你只输出严格的 JSON 对象，不要任何额外文字。',
   ].join('\n')
+  const profileText = JSON.stringify(profileSummary || {})
+  const profileExcerpt = Array.from(profileText).slice(0, 2000).join('')
   const userPrompt = [
-    `目标题数：${count}`,
-    `档案摘要：${JSON.stringify(profileSummary || {})}`,
-    `候选题摘要：${JSON.stringify(candidateRows)}`,
+    `学生档案摘要：\n${profileExcerpt}`,
+    `候选题目（只能从这里挑）：\n${JSON.stringify(candidateRows)}`,
+    `必须挑满 ${count} 道（少给不算完成任务），按补缺口优先。`,
+    '只输出 JSON：{"picked":[{"id":"...","why":"一句话理由（20字内）"}]}',
   ].join('\n\n')
 
   try {
@@ -286,7 +296,7 @@ export async function pickQuestions(candidates, profileSummary, want = 8, signal
       const why = String(item?.why ?? '').trim()
       if (!allowed.has(id) || seen.has(id) || !why) continue
       seen.add(id)
-      picked.push({ id, why: Array.from(why).slice(0, 30).join('') })
+      picked.push({ id, why: Array.from(why).slice(0, 20).join('') })
       if (picked.length >= count) break
     }
     if (!picked.length) throw new Error('选题结果没有有效候选')
