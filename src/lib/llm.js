@@ -74,13 +74,46 @@ function questionContext(question) {
     : question.solution
       ? [question.solution]
       : []
+  const options = Array.isArray(question.options)
+    ? question.options.map((option) => String(option || '').trim()).filter(Boolean)
+    : []
   return [
     `题目：${question.stem || ''}`,
+    options.length
+      ? `选项：\n${options
+          .map((option, index) => `${String.fromCharCode(65 + index)}. ${option}`)
+          .join('\n')}`
+      : '',
     question.answer ? `标准答案：${question.answer}` : '',
     solution.length ? `参考解析：\n${solution.join('\n')}` : '',
   ]
     .filter(Boolean)
     .join('\n\n')
+}
+
+function recentHistory(history) {
+  const rows = Array.isArray(history)
+    ? history
+        .filter((item) => item && ['user', 'assistant'].includes(item.role))
+        .map((item) => ({ role: item.role, content: String(item.content || '').trim() }))
+        .filter((item) => item.content)
+    : []
+  // “6 轮”按一轮问答两条消息计算。
+  return rows.slice(-12)
+}
+
+async function chatRequestError(response) {
+  let detail = ''
+  try {
+    const data = await response.json()
+    detail = data?.error?.message ? `：${data.error.message}` : ''
+  } catch {
+    // 非 JSON 错误体不展示，避免把无关内容带进页面。
+  }
+  if (response.status === 401) {
+    return new Error('模型接口返回 HTTP 401：API Key 不正确或已失效')
+  }
+  return new Error(`模型接口返回 HTTP ${response.status}${detail}`)
 }
 
 export async function explainQuestion(question, modeKey, signal) {
@@ -119,14 +152,7 @@ export async function explainQuestion(question, modeKey, signal) {
   })
 
   if (!response.ok) {
-    let detail = ''
-    try {
-      const data = await response.json()
-      detail = data?.error?.message ? `：${data.error.message}` : ''
-    } catch {
-      // 非 JSON 错误体不展示，避免把无关内容带进页面。
-    }
-    throw new Error(`模型接口返回 HTTP ${response.status}${detail}`)
+    throw await chatRequestError(response)
   }
 
   const data = await response.json()
@@ -135,4 +161,47 @@ export async function explainQuestion(question, modeKey, signal) {
     throw new Error('模型没有返回讲解内容')
   }
   return String(content).trim()
+}
+
+export async function followupQuestion(question, history, userText, signal) {
+  const config = readLlmConfig()
+  if (!config.key) throw new Error('还没填模型密钥')
+  const questionText = String(userText || '').trim()
+  if (!questionText) throw new Error('请先输入追问内容')
+
+  const base = validatedBase(config.base)
+  const response = await fetch(`${base}/chat/completions`, {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${config.key}`,
+    },
+    body: JSON.stringify({
+      model: config.model || DEFAULT_LLM_MODEL,
+      stream: false,
+      temperature: 0.25,
+      messages: [
+        {
+          role: 'system',
+          content:
+            '你是考研数学助教。只回答与当前这道题相关的问题，使用中文，回答简洁。' +
+            '所有数学公式必须用 LaTeX 的 $...$ 或 $$...$$ 包裹。' +
+            '标准答案和参考解析只用于校验，不要机械照抄。\n\n' +
+            `当前题目与参考资料：\n${questionContext(question)}`,
+        },
+        ...recentHistory(history),
+        { role: 'user', content: questionText },
+      ],
+    }),
+  })
+
+  if (!response.ok) throw await chatRequestError(response)
+
+  const data = await response.json()
+  const content = data?.choices?.[0]?.message?.content
+  if (!String(content || '').trim()) {
+    throw new Error('模型没有返回追问内容')
+  }
+  return { text: String(content).trim() }
 }

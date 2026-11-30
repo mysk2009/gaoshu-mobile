@@ -17,6 +17,11 @@ import {
   recalcMastery,
   userHalfLifeDays,
 } from "./recommend.js";
+import {
+  explainQuestion,
+  followupQuestion,
+  readLlmConfig,
+} from "./llm.js";
 import { getUser } from "./store.js";
 import knowledgePoints from "../data/knowledgePoints.json";
 
@@ -1190,15 +1195,30 @@ async function localRequest(path, options = {}) {
   }
   if (pathname === "/api/ai/explain") {
     const question = (await allQuestions()).find((item) => item.id === String(body.question_id));
-    return question
-      ? { text: answerTextFromQuestion(question), fallback: false }
-      : { text: "", fallback: true, message: "题目不存在" };
+    if (!question) return { text: "", fallback: true, message: "题目不存在" };
+    if (!readLlmConfig().key) {
+      return {
+        text: "",
+        fallback: true,
+        message: "还没有配置 API Key，去设置页填一个 DeepSeek Key 才能用 AI 讲解。",
+      };
+    }
+    const modeKey = ["idea", "hint", "full"][number(body.hint_level, 1) - 1] || "idea";
+    const answer = await explainQuestion(question, modeKey);
+    return { text: answer, fallback: false };
   }
   if (pathname === "/api/ai/followup") {
-    return {
-      text: "本地模式不调用在线模型。请展开题目解析查看已保存在 IndexedDB 的步骤。",
-      fallback: false,
-    };
+    const question = (await allQuestions()).find((item) => item.id === String(body.question_id));
+    if (!question) return { text: "", fallback: true, message: "题目不存在" };
+    if (!readLlmConfig().key) {
+      return {
+        text: "",
+        fallback: true,
+        message: "还没有配置 API Key，去设置页填一个 DeepSeek Key 才能用 AI 追问。",
+      };
+    }
+    const answer = await followupQuestion(question, body.history, body.question);
+    return { text: answer.text, fallback: false };
   }
   if (pathname === "/api/ai/recommend") {
     const picked = asArray(body.candidates).slice(0, number(body.want, 8)).map((item) => ({
