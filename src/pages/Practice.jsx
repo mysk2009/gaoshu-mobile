@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import * as api from "../lib/api";
 import { useApp } from "../App";
@@ -230,6 +230,8 @@ function Question({ id }) {
   const [qbankPrompt, setQbankPrompt] = useState(null);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [qbankSubmitting, setQbankSubmitting] = useState(false);
+  const pageRef = useRef(null);
+  const bottomActionsRef = useRef(null);
   const clockRef = useRef({
     practiceKey: "",
     questionId: "",
@@ -258,6 +260,35 @@ function Question({ id }) {
 
   const idx = Math.max(0, session.ids.indexOf(id));
   const total = session.ids.length;
+
+  useLayoutEffect(() => {
+    const page = pageRef.current;
+    const actions = bottomActionsRef.current;
+    if (phase !== "judged" || !page || !actions) {
+      page?.style.removeProperty("--practice-fixed-actions-height");
+      return undefined;
+    }
+
+    const syncHeight = () => {
+      const height = Math.ceil(actions.getBoundingClientRect().height);
+      page.style.setProperty("--practice-fixed-actions-height", `${height}px`);
+    };
+
+    syncHeight();
+    const observer = typeof ResizeObserver === "function"
+      ? new ResizeObserver(syncHeight)
+      : null;
+    observer?.observe(actions);
+    window.addEventListener("resize", syncHeight);
+    window.visualViewport?.addEventListener("resize", syncHeight);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", syncHeight);
+      window.visualViewport?.removeEventListener("resize", syncHeight);
+      page.style.removeProperty("--practice-fixed-actions-height");
+    };
+  }, [phase, result, total, idx]);
 
   const reqSeq = useRef(0);
 
@@ -587,7 +618,10 @@ function Question({ id }) {
   const answerLocked = saving || decided || !!result;
 
   return (
-    <div className={`container-narrow practice-page practice-question-page${phase === "judged" ? " has-practice-actions" : ""}`}>
+    <div
+      ref={pageRef}
+      className={`container-narrow practice-page practice-question-page${phase === "judged" ? " has-practice-actions" : ""}`}
+    >
       <div className="practice-head">
         <Link to={fromBank ? "/" : "/practice/start"} className="btn btn-sm btn-quiet">退出</Link>
         <div className="progress-track">
@@ -756,11 +790,13 @@ function Question({ id }) {
           {/* AI 面板：做对了立刻出现；做错了必须先选错因，选完才出现 */}
           {(result === "right" || (result === "wrong" && !!errorType)) && <AiPanel questionId={q.id} />}
 
-          <div className="practice-bottom-actions" aria-label="题目操作">
-            <button type="button" className="btn btn-primary btn-lg practice-next-action" onClick={next}
-              disabled={saving || !result}>
-              {idx + 1 < total ? "下一题" : "完成"}
-            </button>
+          <div ref={bottomActionsRef} className="practice-bottom-actions" aria-label="题目操作">
+            {result && (
+              <button type="button" className="btn btn-primary btn-lg practice-next-action" onClick={next}
+                disabled={saving}>
+                {idx + 1 < total ? "下一题" : "完成"}
+              </button>
+            )}
             <button type="button" className="btn btn-lg btn-quiet"
               disabled={saving}
               onClick={() => {

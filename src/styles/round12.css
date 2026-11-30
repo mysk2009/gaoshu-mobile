@@ -196,8 +196,15 @@
 }
 
 @media (max-width: 820px) {
-  .practice-question-page.has-practice-actions {
-    padding-bottom: 82px !important;
+  :root body .page .practice-question-page.has-practice-actions {
+    /*
+     * Practice.jsx writes the measured height of the fixed action bar here.
+     * Reserving the full bar plus a safe gap keeps the final interactive
+     * element above it even when labels wrap or the viewport changes.
+     */
+    padding-bottom:
+      calc(var(--practice-fixed-actions-height, 0px) + 16px + env(safe-area-inset-bottom, 0px))
+      !important;
   }
 
   .practice-bottom-actions {
