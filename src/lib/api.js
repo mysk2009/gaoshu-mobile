@@ -596,7 +596,9 @@ export const createQuestion = (payload, headers) => post("/api/questions", paylo
 const QBANK_SYNC_BATCH_SIZE = 5000;
 const QBANK_CHANGE_PAGE_LIMIT = 500;
 const QBANK_CHANGE_MAX_PAGES = 5;
-const QBANK_CLOUD_TIMEOUT = 6000;
+// 云端数据库在 Render + Neon 新加坡，单请求实测需要 20–30 秒；
+// 超时留到 60 秒，避免慢响应被误判为“没有新改动”。
+const QBANK_CLOUD_TIMEOUT = 60000;
 const teacherTokenCache = new Map();
 
 function qbankAttemptId(item) {
@@ -659,7 +661,7 @@ export const qbankApplyGlobal = (changes, seq, token) =>
 export const qbankMyReports = (userId) =>
   get("/api/qbank/my_reports", { user_id: userId });
 
-function qbankCloudQuery(address, path, className, extra = {}, timeout = 7000) {
+function qbankCloudQuery(address, path, className, extra = {}, timeout = QBANK_CLOUD_TIMEOUT) {
   const query = new URLSearchParams();
   Object.entries(extra).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") {
@@ -673,7 +675,7 @@ function qbankCloudQuery(address, path, className, extra = {}, timeout = 7000) {
   }, timeout);
 }
 
-async function qbankCloudJson(address, path, className, extra = {}, timeout = 7000) {
+async function qbankCloudJson(address, path, className, extra = {}, timeout = QBANK_CLOUD_TIMEOUT) {
   const response = await qbankCloudQuery(address, path, className, extra, timeout);
   const data = await syncJson(response);
   if (!response.ok) {

@@ -2,7 +2,8 @@ import { applyCloudChanges, getMeta } from './localdb'
 
 export const DEFAULT_CLOUD_BASE = 'https://gaoshu-cloud.onrender.com'
 const CLOUD_SYNC_STORAGE_KEY = 'gaoshu-cloud-sync'
-const REQUEST_TIMEOUT_MS = 20000
+// Render + Neon 新加坡的云端题库单请求实测需要 20–30 秒，统一留到 60 秒。
+const REQUEST_TIMEOUT_MS = 60000
 const CHANGE_PAGE_SIZE = 500
 
 class CloudRequestError extends Error {
