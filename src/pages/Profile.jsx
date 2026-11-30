@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import * as api from "../lib/api";
 import { useApp } from "../App";
-import { getLlm } from "../lib/store";
+import { getLearnerUserId, getLlm } from "../lib/store";
 import Markdown from "../components/Markdown";
 import Hint from "../components/Hint";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
@@ -80,6 +80,7 @@ export default function Profile() {
   const [archiveStatus, setArchiveStatus] = useState("");
   const [archiveFallback, setArchiveFallback] = useState("");
   const llm = getLlm();
+  const profileUserId = getLearnerUserId(user) || undefined;
 
   useEffect(() => {
     let alive = true;
@@ -90,11 +91,11 @@ export default function Profile() {
     setTopicsExpanded(false);
     if (!user) return () => { alive = false; };
 
-    api.profile(user.user_id)
+    api.profile(profileUserId)
       .then((data) => {
         if (!alive) return;
         setProfile(data);
-        setProfileFor(user.user_id);
+        setProfileFor(profileUserId || "local-user");
       })
       .catch((err) => {
         if (!alive) return;
@@ -103,7 +104,7 @@ export default function Profile() {
         setError(err.message);
       });
 
-    api.aiProfileText(user.user_id, llm.key, llm.base, llm.model)
+    api.aiProfileText(profileUserId, llm.key, llm.base, llm.model)
       .then((result) => {
         if (alive) setSummaryText(result.text || "");
       })
@@ -112,14 +113,14 @@ export default function Profile() {
       });
 
     return () => { alive = false; };
-  }, [user, tick]);
+  }, [profileUserId, tick]);
 
   useEffect(() => {
     let alive = true;
     setBookCounts({ wrong: null, favorite: null });
     if (!user) return () => { alive = false; };
 
-    api.wrongbook(user.user_id, 1, 1)
+    api.wrongbook(profileUserId, 1, 1)
       .then((data) => {
         if (alive) setBookCounts((counts) => ({ ...counts, wrong: Number(data.total || 0) }));
       })
@@ -127,7 +128,7 @@ export default function Profile() {
         if (alive) setBookCounts((counts) => ({ ...counts, wrong: null }));
       });
 
-    api.favorites(user.user_id, 1, 1)
+    api.favorites(profileUserId, 1, 1)
       .then((data) => {
         if (alive) setBookCounts((counts) => ({ ...counts, favorite: Number(data.total || 0) }));
       })
@@ -136,7 +137,7 @@ export default function Profile() {
       });
 
     return () => { alive = false; };
-  }, [user]);
+  }, [profileUserId]);
 
   const sortedTopics = useMemo(() => {
     return [...(profile?.topics || [])].sort((left, right) => {
@@ -265,7 +266,7 @@ export default function Profile() {
     );
   }
 
-  if (!profile || profileFor !== user.user_id) {
+  if (!profile || profileFor !== (profileUserId || "local-user")) {
     return <div className="container-narrow"><div className="loading">正在算档案…</div></div>;
   }
 

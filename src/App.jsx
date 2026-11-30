@@ -27,6 +27,7 @@ import OverlapAudit from "./components/OverlapAudit";
 import * as api from "./lib/api";
 import {
   getUser, setUser, clearUser, setAdminToken, getAdminToken, subscribeAdmin, trackPath,
+  getLearnerUserId,
   getSyncSettings, setSyncSettings, getCloudBoardCreds, setCloudBoardCreds,
   getViewRole, setViewRole as setStoredViewRole,
 } from "./lib/store";
@@ -438,12 +439,18 @@ export default function App() {
     api.me(current.token)
       .then((profile) => {
         if (!alive || !profile || !profile.role) return;
+        const resolvedUserId = profile.user_id || current.user_id || getLearnerUserId(current);
         const next = {
           ...current,
+          ...(resolvedUserId ? { user_id: resolvedUserId } : {}),
           nickname: profile.nickname || current.nickname,
           role: profile.role,
         };
-        if (next.role !== current.role || next.nickname !== current.nickname) {
+        if (
+          next.user_id !== current.user_id
+          || next.role !== current.role
+          || next.nickname !== current.nickname
+        ) {
           setUser(next);
           setU(next);
         }

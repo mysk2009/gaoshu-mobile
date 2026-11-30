@@ -6,6 +6,7 @@ import {
   getLlm, setLlm, clearLlm, getAdminToken, setAdminToken, clearAllLocal, maskKey, getUser,
   subscribeAdmin, getSyncSettings, setSyncSettings, getSyncLastResult, setSyncLastResult,
   getSyncDeviceUuid, getStudentQbankSettings, getQbankLastUpdateAt, setQbankLastUpdateAt,
+  getLearnerUserId,
 } from "../lib/store";
 import Modal from "../components/Modal";
 import Hint from "../components/Hint";
@@ -100,8 +101,9 @@ export default function Settings() {
   const [confirmClearKey, setConfirmClearKey] = useState(false);
   const [swUpdateChecking, setSwUpdateChecking] = useState(false);
 
-  // 老师的折叠题留在设置页正文里直接看得见（老师刷题时顺手折叠，要能马上找到在哪恢复）。
-  const showHiddenInline = user?.role === "teacher";
+  // 折叠题对所有已登录角色都可见，学生折叠后也能在这里恢复。
+  const showHiddenInline = Boolean(user);
+  const learnerUserId = getLearnerUserId(user) || undefined;
   const [hiddenList, setHiddenList] = useState([]);
   const [hiddenLoading, setHiddenLoading] = useState(true);
   const [hiddenError, setHiddenError] = useState("");
@@ -115,7 +117,7 @@ export default function Settings() {
     }
     setHiddenLoading(true);
     setHiddenError("");
-    api.profile(user.user_id)
+    api.profile(learnerUserId)
       .then((profile) => {
         if (!alive) return;
         setHiddenList(Array.isArray(profile.hidden) ? profile.hidden : []);
@@ -127,11 +129,11 @@ export default function Settings() {
         if (alive) setHiddenLoading(false);
       });
     return () => { alive = false; };
-  }, [showHiddenInline, user, hiddenTick]);
+  }, [showHiddenInline, learnerUserId, hiddenTick]);
 
   const restoreHidden = async (qid) => {
     try {
-      await api.unhideQuestion(qid, user.user_id);
+      await api.unhideQuestion(qid, learnerUserId);
       setHiddenList((current) => current.filter((item) => item.id !== qid));
       toast("已恢复显示");
     } catch (e) {

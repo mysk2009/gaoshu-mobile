@@ -346,6 +346,7 @@ const localDataSource = {
 
   async addAttempt(userId, questionId, result, errorType, seconds, source) {
     return addAttempt({
+      userId: String(userId || LOCAL_USER_ID),
       questionId: String(questionId),
       result,
       errorType,

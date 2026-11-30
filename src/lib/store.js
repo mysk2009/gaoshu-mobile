@@ -41,6 +41,15 @@ function write(key, value) {
 
 export const getUser = () => read(USER_KEY, null);
 export const setUser = (u) => write(USER_KEY, u);
+export function getLearnerUserId(user = getUser()) {
+  const direct = user?.user_id ?? user?.id;
+  if (direct !== null && direct !== undefined && String(direct).trim()) {
+    return String(direct).trim();
+  }
+  const token = String(user?.token || "");
+  const localPrefix = "local-token-";
+  return token.startsWith(localPrefix) ? token.slice(localPrefix.length) : "";
+}
 export const getViewRole = () => {
   const value = read(VIEW_ROLE_KEY, "");
   return typeof value === "string" ? value : "";

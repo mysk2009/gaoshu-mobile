@@ -18,6 +18,7 @@ import {
   practicePlan,
   profileDetails,
   profileSummary,
+  LOCAL_USER_ID,
   recalcMastery,
   userHalfLifeDays,
 } from "./recommend.js";
@@ -738,11 +739,12 @@ async function curveForAttempts(attempts) {
 }
 
 async function profile(userId) {
+  const effectiveUserId = userId || LOCAL_USER_ID;
   const [details, attempts, context, summary] = await Promise.all([
-    profileDetails(userId),
+    profileDetails(effectiveUserId),
     getAttempts(),
-    attemptContext(userId),
-    profileSummary(userId),
+    attemptContext(effectiveUserId),
+    profileSummary(effectiveUserId),
   ]);
   const hidden = (await allQuestions()).filter((item) =>
     context.hidden.has(item.id));
@@ -1321,8 +1323,13 @@ async function localRequest(path, options = {}) {
     );
   }
   if (pathname === "/api/ai/profile_text") {
-    const summary = await profileSummary(userId);
-    const weakest = asArray(summary.recent).slice(0, 3).map((item) => item.kp).filter(Boolean);
+    const summary = await profileSummary(userId || LOCAL_USER_ID);
+    const weakest = asArray(summary.topics)
+      .slice()
+      .sort((left, right) => Number(left.mastery ?? 0.5) - Number(right.mastery ?? 0.5))
+      .slice(0, 3)
+      .map((item) => item.kp)
+      .filter(Boolean);
     return {
       text: weakest.length
         ? `近期优先巩固：${weakest.join("、")}。档案与推荐均在设备本地计算。`
