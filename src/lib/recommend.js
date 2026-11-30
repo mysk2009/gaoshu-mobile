@@ -114,6 +114,75 @@ export function normalizeAttempt(attempt) {
   }
 }
 
+function cleanQuestionId(value) {
+  let id = String(value ?? '').trim()
+  if (!id) return ''
+  try {
+    id = decodeURIComponent(id)
+  } catch {
+    // Keep malformed legacy values as-is; they simply will not match.
+  }
+  return id.replace(/^#/, '').trim()
+}
+
+function questionIdSuffix(value) {
+  return cleanQuestionId(value).match(/(\d+)$/)?.[1] || ''
+}
+
+export function buildQuestionLookup(questions) {
+  const byId = new Map()
+  const bySuffix = new Map()
+
+  for (const question of questions) {
+    const id = cleanQuestionId(question?.id)
+    if (!id) continue
+
+    const exactKey = id.toUpperCase()
+    if (!byId.has(exactKey)) {
+      byId.set(exactKey, question)
+    } else if (byId.get(exactKey)?.id !== question.id) {
+      // IDs are case-insensitive for compatibility, but an ambiguous alias
+      // must never silently pick an unrelated question.
+      byId.set(exactKey, null)
+    }
+
+    const suffix = questionIdSuffix(id)
+    if (!suffix) continue
+    if (!bySuffix.has(suffix)) {
+      bySuffix.set(suffix, question)
+    } else if (bySuffix.get(suffix)?.id !== question.id) {
+      bySuffix.set(suffix, null)
+    }
+  }
+
+  return { byId, bySuffix }
+}
+
+export function findQuestionByLegacyId(questionLookup, value) {
+  const id = cleanQuestionId(value)
+  if (!id) return null
+
+  const exact = questionLookup?.byId?.get(id.toUpperCase())
+  if (exact) return exact
+
+  const suffix = questionIdSuffix(id)
+  if (!suffix) return null
+  return questionLookup?.bySuffix?.get(suffix) || null
+}
+
+export function findAttemptQuestion(questionLookup, attempt) {
+  const candidates = [
+    attempt?.question_id,
+    attempt?.questionId,
+    attempt?.qid,
+  ]
+  for (const candidate of candidates) {
+    const question = findQuestionByLegacyId(questionLookup, candidate)
+    if (question) return question
+  }
+  return null
+}
+
 async function allQuestions() {
   const questions = await getQuestions()
   return questions.map(normalizeQuestion)
@@ -187,12 +256,10 @@ const localDataSource = {
       allQuestions(),
       localDataSource.attemptsOf(userId, ALL_ATTEMPTS),
     ])
-    const questionMap = new Map(
-      questions.map((question) => [question.id, question]),
-    )
+    const questionLookup = buildQuestionLookup(questions)
     const lastDates = {}
     for (const attempt of attempts) {
-      const kp = questionMap.get(attempt.question_id)?.kp_main
+      const kp = findAttemptQuestion(questionLookup, attempt)?.kp_main
       const key = dateKey(attempt.created_at)
       if (!kp || !key) continue
       if (!(kp in lastDates) || key > lastDates[kp]) lastDates[kp] = key
@@ -211,9 +278,7 @@ const localDataSource = {
       allQuestions(),
       localDataSource.attemptsOf(userId, ALL_ATTEMPTS),
     ])
-    const questionMap = new Map(
-      questions.map((question) => [question.id, question]),
-    )
+    const questionLookup = buildQuestionLookup(questions)
     let cutoff = null
     if (withinDays !== null && withinDays !== undefined) {
       const date = now()
@@ -228,7 +293,7 @@ const localDataSource = {
     for (const attempt of attempts) {
       if (attempt.result !== 'wrong') continue
       if (cutoff && dateKey(attempt.created_at) < cutoff) continue
-      const question = questionMap.get(attempt.question_id)
+      const question = findAttemptQuestion(questionLookup, attempt)
       if (!question) continue
       const groups = []
       if (question.kp_main) groups.push(question.kp_main)
@@ -314,14 +379,15 @@ const localDataSource = {
       allQuestions(),
       localDataSource.attemptsOf(userId, ALL_ATTEMPTS),
     ])
-    const questionMap = new Map(
-      questions.map((question) => [question.id, question]),
-    )
-    const visibleAttempts = attempts.filter((attempt) =>
-      questionMap.has(attempt.question_id),
-    )
+    const questionLookup = buildQuestionLookup(questions)
+    const visibleAttempts = attempts
+      .map((attempt) => ({
+        attempt,
+        question: findAttemptQuestion(questionLookup, attempt),
+      }))
+      .filter((item) => item.question)
     const right = visibleAttempts.filter(
-      (attempt) => attempt.result === 'right',
+      ({ attempt }) => attempt.result === 'right',
     ).length
     const byLevel = Array.from({ length: 6 }, (_, level) => ({
       level,
@@ -331,8 +397,7 @@ const localDataSource = {
     }))
     const topics = []
     const topicMap = {}
-    for (const attempt of visibleAttempts) {
-      const question = questionMap.get(attempt.question_id)
+    for (const { attempt, question } of visibleAttempts) {
       const level = Number(question?.level)
       if (Number.isInteger(level) && level >= 0 && level < byLevel.length) {
         byLevel[level].done += 1
@@ -600,9 +665,7 @@ export async function _recalcMasteryWithConn(userId, kp = null) {
     source.attemptsOf(userId, ALL_ATTEMPTS),
     questionsFromSource(source, userId, true),
   ])
-  const questionMap = new Map(
-    questions.map((question) => [question.id, question]),
-  )
+  const questionLookup = buildQuestionLookup(questions)
   const signals = {}
   const ordered = [...attempts].sort(
     (left, right) =>
@@ -610,7 +673,7 @@ export async function _recalcMasteryWithConn(userId, kp = null) {
       Number(left.id || 0) - Number(right.id || 0),
   )
   for (const attempt of ordered) {
-    const question = questionMap.get(attempt.question_id)
+    const question = findAttemptQuestion(questionLookup, attempt)
     if (!question?.kp_main) continue
     if (kp !== null && kp !== undefined && question.kp_main !== kp) continue
     if (!signals[question.kp_main]) signals[question.kp_main] = []
@@ -685,9 +748,7 @@ export async function profileDetails(userId = LOCAL_USER_ID) {
     source.masteryLastDays(userId),
     userHalfLifeDays(userId),
   ])
-  const questionMap = new Map(
-    questions.map((question) => [question.id, question]),
-  )
+  const questionLookup = buildQuestionLookup(questions)
   const topicMap = new Map(
     (profile.topics || []).map((topic) => [topic.kp, { ...topic }]),
   )
@@ -735,18 +796,19 @@ export async function profileDetails(userId = LOCAL_USER_ID) {
   )
   const recent = orderedAttempts.slice(0, 20).map((attempt) => ({
     ...attempt,
-    question: questionMap.get(attempt.question_id) || null,
+    question: findAttemptQuestion(questionLookup, attempt),
   }))
 
   const seenWrong = new Set()
   const wrongItems = []
   for (const attempt of orderedAttempts) {
-    if (attempt.result !== 'wrong' || seenWrong.has(attempt.question_id)) {
+    if (attempt.result !== 'wrong') {
       continue
     }
-    const question = questionMap.get(attempt.question_id)
+    const question = findAttemptQuestion(questionLookup, attempt)
     if (!question) continue
-    seenWrong.add(attempt.question_id)
+    if (seenWrong.has(question.id)) continue
+    seenWrong.add(question.id)
     wrongItems.push({
       id: question.id,
       question,
@@ -786,9 +848,7 @@ export async function errorTypeProfile(userId) {
     source.attemptsOf(userId, ALL_ATTEMPTS),
     questionsFromSource(source, userId, true),
   ])
-  const questionMap = new Map(
-    questions.map((question) => [question.id, question]),
-  )
+  const questionLookup = buildQuestionLookup(questions)
   const out = {}
   const ordered = [...attempts].sort(
     (left, right) =>
@@ -796,7 +856,7 @@ export async function errorTypeProfile(userId) {
       Number(right.id || 0) - Number(left.id || 0),
   )
   for (const attempt of ordered) {
-    const kp = questionMap.get(attempt.question_id)?.kp_main
+    const kp = findAttemptQuestion(questionLookup, attempt)?.kp_main
     if (!kp) continue
     if (!out[kp]) {
       out[kp] = {
@@ -1139,13 +1199,11 @@ export async function profileSummary(userId) {
     userId ? source.attemptsOf(userId, 200) : [],
     questionsFromSource(source, userId),
   ])
-  const questionMap = new Map(
-    questions.map((question) => [question.id, question]),
-  )
+  const questionLookup = buildQuestionLookup(questions)
   const errors = new Map()
   for (const attempt of attempts) {
     if (attempt.result !== 'wrong') continue
-    const kp = questionMap.get(attempt.question_id)?.kp_main || '未知'
+    const kp = findAttemptQuestion(questionLookup, attempt)?.kp_main || '未知'
     const errorType = attempt.error_type || 'none'
     const key = `${kp}\u0000${errorType}`
     errors.set(key, (errors.get(key) || 0) + 1)

@@ -11,7 +11,10 @@ import {
 } from "./localdb.js";
 import {
   applyDiagnostic,
+  buildQuestionLookup,
   diagnosticIds,
+  findAttemptQuestion,
+  findQuestionByLegacyId,
   practicePlan,
   profileDetails,
   profileSummary,
@@ -293,12 +296,14 @@ function attemptViewed(attempt) {
 }
 
 async function attemptContext(userId) {
-  const [attempts, favorites, hidden, dismissed] = await Promise.all([
+  const [attempts, favorites, hidden, dismissed, questions] = await Promise.all([
     getAttempts(),
     favoriteIds(userId),
     hiddenIds(userId),
     dismissedWrongIds(userId),
+    allQuestions(),
   ]);
+  const questionLookup = buildQuestionLookup(questions);
   const ordered = [...attempts].sort(
     (left, right) =>
       compareText(attemptCreatedAt(right), attemptCreatedAt(left)) ||
@@ -307,7 +312,7 @@ async function attemptContext(userId) {
   const stats = new Map();
   const latest = new Map();
   for (const attempt of ordered) {
-    const qid = attemptQuestionId(attempt);
+    const qid = findAttemptQuestion(questionLookup, attempt)?.id || "";
     if (!qid) continue;
     if (!latest.has(qid)) latest.set(qid, attempt.result);
     const item = stats.get(qid) || { attempts: 0, right: 0, wrong: 0 };
@@ -570,9 +575,10 @@ async function wrongbook(userId, page = 1, size = 20) {
     attemptContext(userId),
   ]);
   const questionMap = new Map(questions.filter(isVisible).map((item) => [item.id, item]));
+  const questionLookup = buildQuestionLookup(questions);
   const byQuestion = new Map();
   for (const attempt of [...context.attempts].reverse()) {
-    const qid = attemptQuestionId(attempt);
+    const qid = findAttemptQuestion(questionLookup, attempt)?.id || "";
     if (!qid) continue;
     const current = byQuestion.get(qid) || {
       id: qid,
@@ -1093,7 +1099,9 @@ async function localRequest(path, options = {}) {
     if (body.result === "wrong" && (!body.error_type || body.error_type === "none")) {
       throw new Error("做错了要选一个错因");
     }
-    const question = (await allQuestions()).find((item) => item.id === String(body.question_id));
+    const questions = await allQuestions();
+    const questionLookup = buildQuestionLookup(questions);
+    const question = findQuestionByLegacyId(questionLookup, body.question_id);
     if (!question || !isVisible(question)) throw new Error("题目不存在或还没上架");
     const attemptId = await addAttempt({
       userId: String(body.user_id ?? "local-user"),

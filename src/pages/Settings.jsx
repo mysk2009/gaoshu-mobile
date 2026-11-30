@@ -98,6 +98,7 @@ export default function Settings() {
   const [testMsg, setTestMsg] = useState(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmClearKey, setConfirmClearKey] = useState(false);
+  const [swUpdateChecking, setSwUpdateChecking] = useState(false);
 
   // 老师的折叠题留在设置页正文里直接看得见（老师刷题时顺手折叠，要能马上找到在哪恢复）。
   const showHiddenInline = user?.role === "teacher";
@@ -588,6 +589,55 @@ export default function Settings() {
   const confirmQbankSwitch = async () => {
     setQbankSwitchConfirm(false);
     await runQbankUpdate();
+  };
+
+  const forceCheckAppUpdate = async () => {
+    if (swUpdateChecking) return;
+    setSwUpdateChecking(true);
+    try {
+      let registration = window.__gaoshuServiceWorker;
+      if (!registration && "serviceWorker" in navigator) {
+        registration = await navigator.serviceWorker.getRegistration();
+      }
+
+      let updateError = null;
+      if (registration) {
+        try {
+          await registration.update();
+        } catch (error) {
+          updateError = error;
+        }
+      }
+
+      if ("caches" in window) {
+        const cacheNames = await caches.keys();
+        await Promise.allSettled(
+          cacheNames
+            .filter((name) => name.startsWith("gaoshu-mobile-"))
+            .map((name) => caches.delete(name)),
+        );
+      }
+
+      const updateWorker = registration?.waiting || registration?.installing;
+      if (updateWorker) {
+        updateWorker.postMessage({ type: "SKIP_WAITING" });
+      }
+
+      toast(updateError
+        ? "网络检查失败，已清理网页缓存，正在重新载入…"
+        : updateWorker
+          ? "正在切换到最新版本…"
+          : "缓存已清理，正在重新载入…");
+      const reload = window.__gaoshuReloadForServiceWorkerUpdate;
+      window.setTimeout(() => {
+        if (typeof reload === "function") reload();
+        else window.location.reload();
+      }, 300);
+    } catch (error) {
+      toast(`检查更新失败：${error.message || "请稍后重试"}`);
+    } finally {
+      setSwUpdateChecking(false);
+    }
   };
 
   const syncVisible = !user || user.role === "student";
@@ -1159,6 +1209,22 @@ export default function Settings() {
           <div className="rule" style={{ margin: "32px 0" }} />
         </>
       )}
+
+      <div className="side-title">应用更新</div>
+      <div className="dim xs" style={{ marginTop: 8 }}>
+        强制重新检查网页版本并清理旧网页缓存；本机练习记录不会受影响。
+      </div>
+      <button
+        type="button"
+        className="btn"
+        style={{ marginTop: 12 }}
+        onClick={forceCheckAppUpdate}
+        disabled={swUpdateChecking}
+      >
+        {swUpdateChecking ? "正在检查…" : "强制检查更新"}
+      </button>
+
+      <div className="rule" style={{ margin: "32px 0" }} />
 
       <div className="side-title">本机数据</div>
       <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>

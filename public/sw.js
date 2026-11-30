@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gaoshu-mobile-v8'
+const CACHE_NAME = 'gaoshu-mobile-v9'
 const CACHE_PREFIX = 'gaoshu-mobile-'
 const SKIP_WAITING_MESSAGE = 'SKIP_WAITING'
 const ROOT_URL = new URL('./', self.location.href)
@@ -91,7 +91,6 @@ async function prepareInstallCache() {
     const cache = await caches.open(CACHE_NAME)
     await Promise.allSettled([
       cacheBuildAssets(cache),
-      cacheOne(cache, SEED_VERSION_URL),
       ...APP_SHELL_URLS.map((url) => cacheOne(cache, url)),
     ])
   } catch (error) {
@@ -102,13 +101,17 @@ async function prepareInstallCache() {
 async function networkFirst(
   request,
   cacheKey = request,
-  { fallbackOnErrorStatus = false, fallbackOnNetworkError = true } = {},
+  {
+    fallbackOnErrorStatus = false,
+    fallbackOnNetworkError = true,
+    cacheSuccessful = true,
+  } = {},
 ) {
   try {
     const networkRequest = new Request(request, { cache: 'no-store' })
     const response = await fetch(networkRequest)
 
-    if (response.ok) {
+    if (response.ok && cacheSuccessful) {
       const cache = await caches.open(CACHE_NAME)
       await cache.put(cacheKey, response.clone())
     } else if (fallbackOnErrorStatus) {
@@ -191,17 +194,32 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  if (requestUrl.href === SEED_VERSION_URL) {
+    event.respondWith(networkFirst(request, request, {
+      fallbackOnErrorStatus: false,
+      fallbackOnNetworkError: false,
+      cacheSuccessful: false,
+    }))
+    return
+  }
+
+  if (requestUrl.href === SEED_URL) {
+    event.respondWith(networkFirst(request))
+    return
+  }
+
   const isJavaScript =
     request.destination === 'script' || requestUrl.pathname.endsWith('.js')
-  if (isJavaScript) {
+  const isCss =
+    request.destination === 'style' || requestUrl.pathname.endsWith('.css')
+  if (isJavaScript || isCss) {
     event.respondWith(networkFirst(request))
     return
   }
 
   const isCacheFirst =
-    requestUrl.href === SEED_URL ||
     APP_SHELL_URL_SET.has(requestUrl.href) ||
-    ['style', 'font', 'image'].includes(request.destination)
+    ['font', 'image'].includes(request.destination)
   if (isCacheFirst) {
     event.respondWith(cacheFirst(request))
     return

@@ -78,6 +78,13 @@ requestAnimationFrame(() => {
 const UPDATE_NOTICE_ID = "gaoshu-sw-update-notice";
 const SKIP_WAITING_MESSAGE = "SKIP_WAITING";
 let isApplyingUpdate = false;
+let hasReloadedForControllerChange = false;
+
+function reloadForControllerChange() {
+  if (hasReloadedForControllerChange) return;
+  hasReloadedForControllerChange = true;
+  window.location.reload();
+}
 
 function showUpdateNotice(registration) {
   if (document.getElementById(UPDATE_NOTICE_ID)) return;
@@ -127,12 +134,14 @@ function showUpdateNotice(registration) {
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (isApplyingUpdate) window.location.reload();
-    });
+    navigator.serviceWorker.addEventListener(
+      "controllerchange",
+      reloadForControllerChange,
+    );
+    window.__gaoshuReloadForServiceWorkerUpdate = reloadForControllerChange;
 
     navigator.serviceWorker
-      .register(`${import.meta.env.BASE_URL}sw.js`)
+      .register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: "none" })
       .then((registration) => {
         window.__gaoshuServiceWorker = registration;
 
