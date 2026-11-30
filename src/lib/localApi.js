@@ -1324,18 +1324,79 @@ async function localRequest(path, options = {}) {
   }
   if (pathname === "/api/ai/profile_text") {
     const summary = await profileSummary(userId || LOCAL_USER_ID);
-    const weakest = asArray(summary.topics)
-      .slice()
-      .sort((left, right) => Number(left.mastery ?? 0.5) - Number(right.mastery ?? 0.5))
-      .slice(0, 3)
-      .map((item) => item.kp)
-      .filter(Boolean);
-    return {
-      text: weakest.length
-        ? `近期优先巩固：${weakest.join("、")}。掌握度按遗忘曲线在本机计算，作答数据不上传；生成练习单时会交给 AI 从候选里挑题并写明理由，没配 Key 就按掌握度排序。`
-        : "还没有足够的作答记录。先完成一套诊断卷，本机会生成学习画像。",
-      fallback: false,
-    };
+    const topics = asArray(summary?.topics);
+    const weakest = topics[0] || null;
+    const nDone = summary?.n_done ?? 0;
+    const config = readLlmConfig();
+    if (!config.key) {
+      let profileText;
+      if (!nDone) {
+        profileText =
+          "还没有作答记录。建议先做一套 12 道的诊断卷，系统会按你的薄弱点排练习单。" +
+          "配置 API Key 后，这里会换成针对你的分析。";
+      } else if (weakest) {
+        profileText =
+          `你已经做了 ${nDone} 道题。目前最弱的是「${weakest.kp}」（掌握度 ${Number(weakest.mastery).toFixed(2)}）。` +
+          "下一步建议先把这一节的基础题连做 8 道，做对到 0.7 以上再往上加难度。" +
+          "配置 API Key 后，这里会换成 AI 写的分析。";
+      } else {
+        profileText =
+          `已经做了 ${nDone} 道题，继续按练习单推进即可。配置 API Key 后可看 AI 分析。`;
+      }
+      return { text: profileText, fallback: true, code: "no_key" };
+    }
+
+    const summaryJson = JSON.stringify(summary || {});
+    const prompt =
+      "根据这份学习档案，写一段 100 字以内的中文建议：短板是什么、下一步做什么。" +
+      "不要鼓励话，直接说结论。\n" +
+      Array.from(summaryJson).slice(0, 2500).join("");
+    try {
+      const response = await fetch(`${config.base}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${config.key}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: config.model,
+          messages: [
+            {
+              role: "system",
+              content:
+                "你是一位中国大学高等数学助教，学生使用的是同济版《高等数学》上册。" +
+                "回答用中文，分步骤，术语准确，不编造题目条件。" +
+                "所有数学式子（包括题干、答案、解析中的公式、变量、集合、区间、极限和积分式）" +
+                "一律用 $...$ 行内 LaTeX 包裹；上下标只使用 ^{} / _{}，不要使用 Unicode 上下标。" +
+                "公式编号不要用 \\tag；行内公式里不许写编号，需要编号时在文字里写「式(1)」。" +
+                "填空横线统一写成「（　）」，不要输出下划线占位。" +
+                "不要输出 Markdown 代码围栏；要求 JSON 时只给裸 JSON 对象。" +
+                "不要输出全角乘号星、双美元公式定界符或竖排公式，确保中文和公式都不乱码。",
+            },
+            { role: "user", content: prompt },
+          ],
+          temperature: 0.4,
+          stream: false,
+        }),
+      });
+      if (response.status !== 200) {
+        throw new Error(`模型接口返回 HTTP ${response.status}`);
+      }
+      const data = await response.json();
+      const content = data?.choices?.[0]?.message?.content ?? "";
+      return { text: String(content).trim(), fallback: false };
+    } catch (error) {
+      let message = error instanceof Error ? error.message : String(error);
+      if (config.key) message = message.split(config.key).join("sk-****");
+      message = message
+        .replace(/(sk|ak|key)[-_][A-Za-z0-9_.-]{6,}/gi, "sk-****")
+        .replace(/[A-Za-z0-9_-]{24,}\.[A-Za-z0-9_-]{8,}/g, "sk-****");
+      return {
+        text: `AI 暂时不可用（${Array.from(message).slice(0, 300).join("")}），先按练习单推进。`,
+        fallback: true,
+        code: "llm_error",
+      };
+    }
   }
   if (pathname === "/api/ai/ping") {
     return { ok: true, message: "本地题库可用（不调用外部 AI）" };
