@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Formula from './Formula'
+import AutoDismissStatus from './AutoDismissStatus'
 import { addAttempt } from '../lib/localdb'
 import { matchesTextAnswer } from '../lib/grading'
 import { LOCAL_USER_ID, recalcMastery } from '../lib/recommend'
@@ -225,23 +226,30 @@ export default function PracticePage({
               </div>
             )}
 
-            <div className="save-status">
-              {saving && '正在记录本次作答…'}
-              {savedAttemptId !== null && `已记录本次作答（#${savedAttemptId}）`}
-              {saveError && (
-                <>
-                  记录失败：{saveError}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      saveAttempt(judgement.result, errorType || 'none')
-                    }
-                  >
-                    重试
-                  </button>
-                </>
-              )}
-            </div>
+            {(saving || saveError) && (
+              <div className="save-status">
+                {saving && '正在记录本次作答…'}
+                {saveError && (
+                  <>
+                    记录失败：{saveError}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        saveAttempt(judgement.result, errorType || 'none')
+                      }
+                    >
+                      重试
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {savedAttemptId !== null && (
+              <AutoDismissStatus className="practice-record-status">
+                已记录本次作答（#{savedAttemptId}）
+              </AutoDismissStatus>
+            )}
 
             {offerPlanReturn && (
               <button

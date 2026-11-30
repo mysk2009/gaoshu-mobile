@@ -17,6 +17,7 @@ import AuthExpiredNotice from "../components/AuthExpiredNotice";
 import QuestionImages from "../components/QuestionImages";
 import FavoriteButton from "../components/FavoriteButton";
 import Modal from "../components/Modal";
+import AutoDismissStatus from "../components/AutoDismissStatus";
 import { formatSource } from "../lib/source";
 import { isOptionSelected, normalizeOptions } from "../lib/options";
 import { playForTarget } from "../lib/sound";
@@ -586,7 +587,7 @@ function Question({ id }) {
   const answerLocked = saving || decided || !!result;
 
   return (
-    <div className="container-narrow practice-page">
+    <div className={`container-narrow practice-page practice-question-page${phase === "judged" ? " has-practice-actions" : ""}`}>
       <div className="practice-head">
         <Link to={fromBank ? "/" : "/practice/start"} className="btn btn-sm btn-quiet">退出</Link>
         <div className="progress-track">
@@ -601,16 +602,16 @@ function Question({ id }) {
       </div>
 
       {q.deleted_at && (
-        <div className="notice" style={{ marginBottom: 16, borderLeftColor: "var(--bad)" }}>
+        <div className="notice" style={{ marginBottom: 10, borderLeftColor: "var(--bad)" }}>
           本题已删除，学生端不可见。可在上方一键恢复。
         </div>
       )}
 
       {idx === 0 && !session.noticesSeen && (session.notices || []).map((notice, i) => (
-        <div key={i} className="notice" style={{ marginBottom: 12 }}>{notice}</div>
+        <div key={i} className="notice" style={{ marginBottom: 8 }}>{notice}</div>
       ))}
 
-      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
+      <div className="practice-meta-row">
         <span className="tag">{TYPE_LABEL[q.type] || "计算题"}</span>
         <DifficultyBar level={q.level} />
         {q.kp_main && <span className="tag">{q.kp_main}</span>}
@@ -651,7 +652,7 @@ function Question({ id }) {
       </div>
 
       {session.why && session.why[q.id] && (
-        <div className="notice" style={{ marginBottom: 16, borderLeftColor: "var(--accent)" }}>
+        <div className="notice" style={{ marginBottom: 10, borderLeftColor: "var(--accent)" }}>
           推这道：{formatReason(session.why[q.id])}
         </div>
       )}
@@ -700,7 +701,7 @@ function Question({ id }) {
             }}
           />
 
-          <div style={{ marginTop: 24 }}>
+          <div className="practice-review">
             <div className="side-title">你做得怎么样</div>
             {!answerLocked && (
               <div className="verdict">
@@ -746,17 +747,17 @@ function Question({ id }) {
           )}
 
           {result && (
-            <div className="notice notice-accent" style={{ marginTop: 20 }}>
+            <AutoDismissStatus className="practice-record-status">
               已记录：{result === "right" ? "做对了" : `做错了 · ${errorType || "未选错因"}`}
               {!user && "（未登录，未写入档案）"}
-            </div>
+            </AutoDismissStatus>
           )}
 
           {/* AI 面板：做对了立刻出现；做错了必须先选错因，选完才出现 */}
           {(result === "right" || (result === "wrong" && !!errorType)) && <AiPanel questionId={q.id} />}
 
-          <div style={{ display: "flex", gap: 10, marginTop: 32, flexWrap: "wrap" }}>
-            <button type="button" className="btn btn-primary btn-lg" onClick={next}
+          <div className="practice-bottom-actions" aria-label="题目操作">
+            <button type="button" className="btn btn-primary btn-lg practice-next-action" onClick={next}
               disabled={saving || !result}>
               {idx + 1 < total ? "下一题" : "完成"}
             </button>
