@@ -232,17 +232,17 @@ export default function AiPanel({ questionId }) {
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "wrap", alignItems: "center" }}>
+      <div style={{ display: "flex", gap: 8, marginTop: 16, flexWrap: "nowrap", alignItems: "center" }}>
         <input
           className="input"
-          style={{ flex: "1 1 220px", minWidth: 0, height: 42 }}
+          style={{ flex: "1 1 auto", minWidth: 0, height: 42 }}
           placeholder={hasKey ? "接着问这一道题…" : "🔒 配置 API Key 后可追问"}
           value={ask}
           onChange={(e) => setAsk(e.target.value)}
           onFocus={() => { if (!hasKey) requireKey(() => {}); }}
           onKeyDown={(e) => { if (e.key === "Enter") requireKey(askFollow); }}
         />
-        <button type="button" className="btn" style={!hasKey ? { opacity: 0.55 } : undefined}
+        <button type="button" className="btn" style={{ flexShrink: 0, height: 42, opacity: hasKey ? undefined : 0.55 }}
           onClick={() => requireKey(askFollow)} disabled={hasKey && (busy || !ask.trim())}>
           {!hasKey && "🔒 "}问
         </button>

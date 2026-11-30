@@ -29,3 +29,12 @@ test
 *.njsproj
 *.sln
 *.sw?
+
+# —— 干活留下的临时产物，不进仓库 ——
+.apply_patch_probe
+.codex-terminal-check
+_pushlist.json
+._pushlist.json
+deploy*_id.txt
+output/
+mobile_round*_report.md
