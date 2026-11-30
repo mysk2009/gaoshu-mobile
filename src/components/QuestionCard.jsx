@@ -9,15 +9,17 @@ const TYPE_TEXT = { single: "选择题", blank: "填空题", calc: "计算题", 
 
 export default function QuestionCard({
   q, selected, onSelect, onOpen, onHide, canHide, picked, onPick,
-  canDelete, onDelete,
+  canDelete, onDelete, showOrigin = true,
 }) {
   const stemRef = useRef(null);
   const lastStemScroll = useRef(0);
   const [isStemOverflowing, setIsStemOverflowing] = useState(false);
   const level = Math.max(0, Math.min(5, Number(q.level) || 0));
-  const originLabel = q.origin === "student"
-    ? "我导入的"
-    : q.origin === "teacher" ? "老师给的" : "";
+  const originLabel = !showOrigin
+    ? ""
+    : q.origin === "student"
+      ? "我导入的"
+      : q.origin === "teacher" ? "老师给的" : "";
 
   useEffect(() => {
     const stem = stemRef.current;

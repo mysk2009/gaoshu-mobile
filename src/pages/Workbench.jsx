@@ -163,6 +163,7 @@ export default function Workbench() {
   // 首页跟着顶栏当前视图走：教师视图进工作台，学生视图回学生首页。
   const role = viewRole || roleOf(user);
   const accountRole = roleOf(user);
+  const showStudentSelfBank = role === ROLE.STUDENT && accountRole !== ROLE.STUDENT;
   const [submitting, setSubmitting] = useState(false);
   const [submitNote, setSubmitNote] = useState("");
   const [topics, setTopics] = useState(null);
@@ -186,7 +187,7 @@ export default function Workbench() {
 
   useEffect(() => {
     let alive = true;
-    if (role !== ROLE.STUDENT) {
+    if (!showStudentSelfBank) {
       setMyBankCount(0);
       return () => { alive = false; };
     }
@@ -198,7 +199,7 @@ export default function Workbench() {
         if (alive) setMyBankCount(0);
       });
     return () => { alive = false; };
-  }, [role, user?.user_id]);
+  }, [showStudentSelfBank, user?.user_id]);
 
   const go = (to) => navWithTransition(nav, to);
 
@@ -213,12 +214,12 @@ export default function Workbench() {
   };
 
   const refreshHomeQbankData = async () => {
-    const [nextTopics, nextMyBank] = await Promise.all([
-      api.topics().catch(() => null),
-      api.mybankQuestions().catch(() => null),
-    ]);
+    const nextTopics = await api.topics().catch(() => null);
     if (nextTopics) setTopics(nextTopics);
-    if (nextMyBank) setMyBankCount((nextMyBank.items || []).length);
+    if (showStudentSelfBank) {
+      const nextMyBank = await api.mybankQuestions().catch(() => null);
+      if (nextMyBank) setMyBankCount((nextMyBank.items || []).length);
+    }
     return nextTopics;
   };
 
@@ -453,7 +454,7 @@ export default function Workbench() {
         )}
       </section>
       {submitNote && <div className="wb-submit-note" role="status">{submitNote}</div>}
-      {role === ROLE.STUDENT && myBankCount > 0 && (
+      {showStudentSelfBank && myBankCount > 0 && (
         <button type="button" className="wb-mybank-link" onClick={() => go("/settings?mybank=1")}>
           本机还有 {myBankCount} 道自己导入的题 <span>管理 ›</span>
         </button>

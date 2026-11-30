@@ -351,7 +351,7 @@ export default function Profile() {
         <span className="profile-topics-heading-copy">
           <span className="profile-topic-title">各知识点掌握度</span>
           <span className="profile-topic-hint">
-            <Hint label="掌握度衰减说明" text="按艾宾浩斯遗忘曲线折算：隔 t 天不练，掌握度剩 exp(−t/S)，其中 S = 半衰期 ÷ ln2。天数越小忘得越快；默认 10 天，可按自己的复习节奏改，改完立刻按新参数重算。" />
+            <Hint label="各知识点掌握度说明" text="每个知识点按你这段时间做过的题估算掌握度：做对的越多、越近，数值越高。久不练会按遗忘曲线慢慢下降，所以同一知识点放几天再回来看，数字会比当时低一些。" />
           </span>
           <span aria-hidden="true">·</span>
           <span className="xs dim">共 {sortedTopics.length} 个</span>

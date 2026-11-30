@@ -18,7 +18,7 @@ import QuestionImages from "../components/QuestionImages";
 import FavoriteButton from "../components/FavoriteButton";
 import Modal from "../components/Modal";
 import { formatSource } from "../lib/source";
-import { isOptionSelected, normalizeOptions, optionLetter } from "../lib/options";
+import { isOptionSelected, normalizeOptions } from "../lib/options";
 import { playForTarget } from "../lib/sound";
 
 const SIZES = [8, 10, 15, 20, 30];
@@ -69,11 +69,6 @@ const persistPracticeClock = (clock, snapshot) => {
     }));
   } catch (e) { /* 忽略本地存储异常 */ }
 };
-
-const norm = (s) => String(s || "").replace(/[\s$，。；：、,.;:!?（）()【】\[\]]/g, "").toLowerCase();
-const matchesSingleAnswer = (q, selectedIndex) =>
-  norm(optionLetter(selectedIndex)) === norm(q.answer);
-const matchesTextAnswer = (q, value) => norm(value) === norm(q.answer);
 
 function Setup() {
   const { user, authExpired, toast } = useApp();
@@ -221,7 +216,6 @@ function Question({ id }) {
   const [errExpired, setErrExpired] = useState(false);
   const [phase, setPhase] = useState("answer"); // answer | judged
   const [selIndex, setSelIndex] = useState(null);
-  const [input, setInput] = useState("");
   const [sawSolution, setSawSolution] = useState(false);
   const [result, setResult] = useState("");
   const [errorType, setErrorType] = useState("");
@@ -230,7 +224,6 @@ function Question({ id }) {
   const [decided, setDecided] = useState(false);
   const [saveErr, setSaveErr] = useState("");
   const [saveExpired, setSaveExpired] = useState(false);
-  const [autoVerdict, setAutoVerdict] = useState("");
   const [adminToken, setAdminTokenState] = useState(getAdminToken());
   const [editorBusy, setEditorBusy] = useState(false);
   const [qbankPrompt, setQbankPrompt] = useState(null);
@@ -271,9 +264,9 @@ function Question({ id }) {
     const mySeq = ++reqSeq.current;
     setErr(""); setErrExpired(false);
     setQ(null);
-    setPhase("answer"); setSelIndex(null); setInput(""); setSawSolution(false);
+    setPhase("answer"); setSelIndex(null); setSawSolution(false);
     setResult(""); setErrorType(""); setNeedError(false); setDecided(false);
-    setSaveErr(""); setAutoVerdict("");
+    setSaveErr("");
     setQbankPrompt(null); setQbankSubmitting(false);
     attemptRef.current = null; attemptIdRef.current = null; viewedSent.current = false;
     decidedRef.current = false;
@@ -356,21 +349,10 @@ function Question({ id }) {
     return attemptSecondsRef.current;
   }, []);
 
-  const submit = (event) => {
+  const submit = () => {
     if (!q) return;
     freezeAttemptClock();
     setPhase("judged");
-    if (q.type === "single" || q.type === "blank") {
-      const isAutoRight = q.type === "single"
-        ? matchesSingleAnswer(q, selIndex)
-        : matchesTextAnswer(q, input);
-      setAutoVerdict(isAutoRight ? "right" : "wrong");
-      playFeedback(isAutoRight ? "correct" : "wrong", event?.currentTarget);
-      if (!isAutoRight) setNeedError(true);
-      if (isAutoRight) {
-        record("right", "none");
-      }
-    }
   };
 
   const persistAttempt = async (res, etype) => {
@@ -692,18 +674,7 @@ function Question({ id }) {
                 </button>
               ))}
             </div>
-          ) : (
-            <div className="answer-area">
-              <label className="label" htmlFor="ans">
-                {q.type === "blank" ? "写你的答案（自动判分）" : "写你的答案（对完答案自己判定）"}
-              </label>
-              <textarea
-                id="ans" className="textarea" style={{ marginTop: 8 }}
-                placeholder="写出思路或最终结果都可以…"
-                value={input} onChange={(e) => setInput(e.target.value)}
-              />
-            </div>
-          )}
+          ) : null}
           <button type="button" className="btn btn-primary btn-lg mobile-row-action practice-submit-action" data-sound="feedback" onClick={submit}>对答案</button>
         </>
       )}
@@ -729,66 +700,39 @@ function Question({ id }) {
             }}
           />
 
-          {autoVerdict === "right" && (
-            <div className="notice notice-accent" style={{ marginTop: 16 }}>
-              自动判定：答案与参考答案一致，已记为「做对了」。
-            </div>
-          )}
-
-          {autoVerdict === "wrong" && !result && (
-            <div style={{ marginTop: 24 }}>
-              <div className="notice" style={{ borderLeftColor: "var(--bad)" }}>
-                自动判定：答案与参考答案不一致。请选一个错因后记录。
+          <div style={{ marginTop: 24 }}>
+            <div className="side-title">你做得怎么样</div>
+            {!answerLocked && (
+              <div className="verdict">
+                <button type="button" className="btn btn-ok" data-sound="feedback"
+                  data-feedback-type="correct" onClick={pickRight}>做对了</button>
+                <button type="button" className="btn btn-bad" data-sound="feedback"
+                  data-feedback-type="wrong" onClick={pickWrong}>做错了</button>
               </div>
-              <div className="side-title" style={{ marginTop: 16 }}>错在哪（选一个才能继续）</div>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {ERRORS.map((k) => (
-                  <button key={k} type="button" className={`chip ${errorType === k ? "on" : ""}`}
-                    data-sound="feedback" data-feedback-type="chip"
-                    disabled={saving || !!result} aria-disabled={saving || !!result}
-                    onClick={(event) => pickError(k, event)}>
-                    {k}
-                  </button>
-                ))}
+            )}
+            {answerLocked && !result && (
+              <div className="notice notice-accent">
+                {needError
+                  ? "已判定：做错了，请选择错因后记录。"
+                  : (saving ? "已判定：做对了，正在记录…" : "已判定：做对了。")}
               </div>
-            </div>
-          )}
-
-          {!autoVerdict && (
-            <div style={{ marginTop: 24 }}>
-              <div className="side-title">你做得怎么样</div>
-              {!answerLocked && (
-                <div className="verdict">
-                  <button type="button" className="btn btn-ok" data-sound="feedback"
-                    data-feedback-type="correct" onClick={pickRight}>做对了</button>
-                  <button type="button" className="btn btn-bad" data-sound="feedback"
-                    data-feedback-type="wrong" onClick={pickWrong}>做错了</button>
+            )}
+            {needError && !result && (
+              <div style={{ marginTop: 16 }}>
+                <div className="side-title">错在哪（选一个才能继续）</div>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  {ERRORS.map((k) => (
+                    <button key={k} type="button" className={`chip ${errorType === k ? "on" : ""}`}
+                      data-sound="feedback" data-feedback-type="chip"
+                      disabled={saving || !!result} aria-disabled={saving || !!result}
+                      onClick={(event) => pickError(k, event)}>
+                      {k}
+                    </button>
+                  ))}
                 </div>
-              )}
-              {answerLocked && !result && (
-                <div className="notice notice-accent">
-                  {needError
-                    ? "已判定：做错了，请选择错因后记录。"
-                    : (saving ? "已判定：做对了，正在记录…" : "已判定：做对了。")}
-                </div>
-              )}
-              {needError && !result && (
-                <div style={{ marginTop: 16 }}>
-                  <div className="side-title">错在哪（选一个才能继续）</div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    {ERRORS.map((k) => (
-                      <button key={k} type="button" className={`chip ${errorType === k ? "on" : ""}`}
-                        data-sound="feedback" data-feedback-type="chip"
-                        disabled={saving || !!result} aria-disabled={saving || !!result}
-                        onClick={(event) => pickError(k, event)}>
-                        {k}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
 
           {saveErr && (
             <div className="notice" style={{ marginTop: 16, borderLeftColor: "var(--bad)" }}>

@@ -44,11 +44,9 @@ export default function Bank() {
   const [qbankSwitchConfirm, setQbankSwitchConfirm] = useState(false);
   const [refreshingBank, setRefreshingBank] = useState(false);
   const [newQuestionsNotice, setNewQuestionsNotice] = useState(null);
-  const [myQuestionCount, setMyQuestionCount] = useState(null);
   const [deleteConfirm, setDeleteConfirm] = useState(null);
   const qTimer = useRef(null);
   const seq = useRef(0);
-  const mybankSeq = useRef(0);
   const seedWasRunning = useRef(false);
   const isEditor = !!adminToken || user?.role === "teacher";
   const qbankConfig = useMemo(() => getStudentQbankSettings(), [user?.user_id, user?.token]);
@@ -97,26 +95,7 @@ export default function Bank() {
     // 登录用户变化时先清掉旧列表，避免短暂显示上一位用户的 my_status / 折叠结果。
     setData({ items: [], total: 0, page: 1, size: 20 });
     setPicked([]);
-    setMyQuestionCount(null);
   }, [user && user.user_id]);
-
-  const loadMyQuestionCount = useCallback(async () => {
-    const id = ++mybankSeq.current;
-    if (!user || user.role !== "student") {
-      setMyQuestionCount(null);
-      return null;
-    }
-    try {
-      const result = await api.mybankQuestions();
-      if (id !== mybankSeq.current) return null;
-      const count = Array.isArray(result?.items) ? result.items.length : 0;
-      setMyQuestionCount(count);
-      return count;
-    } catch (e) {
-      if (id === mybankSeq.current) setMyQuestionCount(null);
-      return null;
-    }
-  }, [user?.user_id, user?.role, user?.token]);
 
   const loadBankQuestions = useCallback(async () => {
     const id = ++seq.current;
@@ -139,10 +118,6 @@ export default function Bank() {
   useEffect(() => {
     loadBankQuestions();
   }, [loadBankQuestions, reloadTick]);
-
-  useEffect(() => {
-    loadMyQuestionCount();
-  }, [loadMyQuestionCount, reloadTick]);
 
   useEffect(() => {
     if (seedWasRunning.current && seedStatus?.state === "done") {
@@ -209,7 +184,6 @@ export default function Bank() {
       const [next, nextTopics] = await Promise.all([
         loadBankQuestions(),
         api.topics().catch(() => null),
-        loadMyQuestionCount(),
       ]);
       if (nextTopics) setTopics(nextTopics);
       if (next) toast(`题库数据已检查，共 ${Number(next.total || 0)} 道`);
@@ -217,7 +191,7 @@ export default function Bank() {
     } finally {
       setRefreshingBank(false);
     }
-  }, [loadBankQuestions, loadMyQuestionCount, refreshingBank, toast]);
+  }, [loadBankQuestions, refreshingBank, toast]);
 
   const runQbankUpdate = async () => {
     if (!user || qbankUpdating) return;
@@ -384,7 +358,6 @@ export default function Bank() {
           setPicked((items) => items.filter((qid) => qid !== action.qid));
           toast("已删除自己导入的题");
           api.topics().then(setTopics).catch(() => {});
-          loadMyQuestionCount();
         } else {
           const rejected = (result.forbidden || []).length;
           const failed = (result.failed || []).length;
@@ -515,12 +488,6 @@ export default function Bank() {
                 {user?.role === "student" ? (
                   <>
                     题库共 <span className="num" style={{ color: "var(--ink)" }}>{practiceCounts ? practiceCounts.practice : "—"}</span> 道题
-                    {myQuestionCount !== null && (
-                      <>
-                        <span className="dim"> · </span>
-                        其中自己导入的 <span className="num" style={{ color: "var(--ink)" }}>{myQuestionCount}</span> 道
-                      </>
-                    )}
                   </>
                 ) : practiceCounts ? (
                   <>
@@ -786,6 +753,7 @@ export default function Bank() {
                   onPick={togglePick}
                   canHide={!!user}
                   onHide={hideOne}
+                  showOrigin={user?.role !== "student" || isEditor}
                   canDelete={canDeleteQuestion(q)}
                   onDelete={deleteOne}
                   onOpen={() => {

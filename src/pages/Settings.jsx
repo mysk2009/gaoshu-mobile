@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import * as api from "../lib/api";
 import { useApp } from "../App";
 import {
@@ -9,7 +9,6 @@ import {
 } from "../lib/store";
 import Modal from "../components/Modal";
 import Hint from "../components/Hint";
-import MyBankPanel from "../components/MyBankPanel";
 import DifficultyBar from "../components/DifficultyBar";
 import Formula from "../components/Formula";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
@@ -90,7 +89,6 @@ function formatQbankUpdateTime(value) {
 export default function Settings() {
   const { user, authExpired, toast, doLogin, doLogout, soundOn, toggleSound } = useApp();
   const nav = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const saved = getLlm();
   const [key, setKey] = useState("");   // 已保存的 Key 不回显明文
   const [base, setBase] = useState(saved.base || "");
@@ -102,7 +100,6 @@ export default function Settings() {
   const [confirmClearKey, setConfirmClearKey] = useState(false);
 
   // 老师的折叠题留在设置页正文里直接看得见（老师刷题时顺手折叠，要能马上找到在哪恢复）。
-  // 学生的折叠题放进「修改我的题库」面板，正文不再重复列一份。
   const showHiddenInline = user?.role === "teacher";
   const [hiddenList, setHiddenList] = useState([]);
   const [hiddenLoading, setHiddenLoading] = useState(true);
@@ -183,16 +180,9 @@ export default function Settings() {
   const [archiveError, setArchiveError] = useState("");
   const [archiveStatus, setArchiveStatus] = useState("");
   const [archiveBusy, setArchiveBusy] = useState(false);
-  const [activePanel, setActivePanel] = useState(
-    () => searchParams.get("mybank") === "1" ? "mybank" : "",
-  );
+  const [activePanel, setActivePanel] = useState("");
   const closePanel = () => {
     setActivePanel("");
-    if (searchParams.get("mybank")) {
-      const next = new URLSearchParams(searchParams);
-      next.delete("mybank");
-      setSearchParams(next, { replace: true });
-    }
   };
 
   const changeArchiveText = (value) => {
@@ -278,12 +268,6 @@ export default function Settings() {
   };
 
   useEffect(() => subscribeAdmin(() => setAdmin(getAdminToken())), []);
-
-  useEffect(() => {
-    if (searchParams.get("mybank") === "1" && user?.role === "student") {
-      setActivePanel("mybank");
-    }
-  }, [searchParams, user?.role]);
 
   useEffect(() => {
     const syncLevel = () => setSoundLevel(getLevel());
@@ -643,19 +627,11 @@ export default function Settings() {
           <strong>AI 用的 Key</strong>
           <span>{user?.role === "teacher"
             ? (saved.key ? "已配置：可讲题、可分析作答，导入题库时还能自动标知识点和难度、补解析、修公式" : "没配置：AI 讲题、分析和导入题库的自动标注都用不了")
-            : (saved.key ? "已配置：可讲题，导入题库时还能自动标知识点和难度、补解析" : "没配置：AI 讲题用不了，自己导入题目时也没法自动标知识点和难度")}</span>
+            : user?.role === "student"
+              ? (saved.key ? "已配置：可讲题、可分析作答" : "没配置：AI 讲题用不了")
+              : (saved.key ? "已配置：可讲题，导入题库时还能自动标知识点和难度、补解析" : "没配置：AI 讲题用不了，自己导入题目时也没法自动标知识点和难度")}</span>
         </button>
-        {user?.role === "student" ? (
-          <button
-            type="button"
-            id="mybank"
-            className="settings-hub-card"
-            onClick={() => setActivePanel("mybank")}
-          >
-            <strong>修改我的题库</strong>
-            <span>导入自己的题、删掉自己导入的题、恢复折叠的题</span>
-          </button>
-        ) : (
+        {user?.role !== "student" && (
         <button type="button" className="settings-hub-card" onClick={() => setActivePanel("admin")}>
           <strong>管理员口令</strong>
           <span>{admin ? "已进入管理员模式，点开可切换口令" : "输入口令直接进运营页"}</span>
@@ -1112,13 +1088,6 @@ export default function Settings() {
 
         </Modal>
       )}
-      {user?.role === "student" && activePanel === "mybank" && (
-        <MyBankPanel
-          onClose={closePanel}
-          onChanged={() => {}}
-        />
-      )}
-
       <div className="rule" style={{ margin: "40px 0" }} />
 
       <div className="side-title" style={{ display: "flex", alignItems: "center" }}>
