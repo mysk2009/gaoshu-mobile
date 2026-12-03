@@ -15,6 +15,7 @@ import "./styles/round12.css";
 import "./styles/visual-upgrade.css";
 import "./styles/visual-2026.css";
 import "./styles/motion-2026.css";
+import "./styles/motion-trim.css";
 import "./styles/print.css";
 import App from "./App";
 
@@ -30,51 +31,16 @@ ReactDOM.createRoot(document.getElementById("root")).render(
   </BrowserRouter>
 );
 
-const BOOT_SPLASH_HOLD_MS = 140;
-const BOOT_SPLASH_FADE_MS = 400;
+const BOOT_SPLASH_HOLD_MS = 40;
 const bootSplash = document.getElementById("boot-splash");
 
 function removeBootSplash() {
   bootSplash?.remove();
 }
 
-function dismissBootSplash() {
-  if (!bootSplash?.isConnected) return;
-
-  bootSplash.addEventListener(
-    "transitionend",
-    (event) => {
-      if (event.target === bootSplash && event.propertyName === "opacity") {
-        removeBootSplash();
-      }
-    },
-    { once: true },
-  );
-  bootSplash.classList.add("boot-splash--out");
-  window.setTimeout(removeBootSplash, BOOT_SPLASH_FADE_MS);
-}
-
 requestAnimationFrame(() => {
   requestAnimationFrame(() => {
-    if (!bootSplash) return;
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      window.setTimeout(dismissBootSplash, BOOT_SPLASH_HOLD_MS);
-      return;
-    }
-
-    const logoPath = bootSplash.querySelector(".boot-splash-mark path");
-    const drawAnimation = logoPath?.getAnimations?.()[0];
-
-    if (drawAnimation) {
-      drawAnimation.finished
-        .then(() => window.setTimeout(dismissBootSplash, BOOT_SPLASH_HOLD_MS))
-        .catch(removeBootSplash);
-      return;
-    }
-
-    // Fallback for browsers without the Web Animations API.
-    window.setTimeout(dismissBootSplash, 1200 + BOOT_SPLASH_HOLD_MS);
+    window.setTimeout(removeBootSplash, BOOT_SPLASH_HOLD_MS);
   });
 });
 

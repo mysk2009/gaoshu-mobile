@@ -1,0 +1,298 @@
+/*
+ * 2026-12-04 mobile motion trim.
+ *
+ * Phones only keep the one-shot judgment mark and favorite-star feedback.
+ * Everything else is static so scrolling and taps do not compete with
+ * compositor work or full-page snapshots.
+ */
+
+:root body #root *,
+:root body #root *::before,
+:root body #root *::after {
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+
+html {
+  scroll-behavior: auto !important;
+}
+
+/* Decorative, continuously repainting layers stay out of the render tree. */
+.shell::before,
+.shell::after,
+.p-aurora-spin,
+.p-cursor-glow,
+.p-bg-grid,
+.p-motes,
+.p-conic,
+.wb-hero::before,
+.wb-hero-figure,
+.p-ripple,
+.skeleton-card::after,
+.motion-skeleton-card::after {
+  display: none !important;
+}
+
+/* Blur is removed from scrolling containers and overlays. */
+*,
+*::before,
+*::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+button,
+a,
+[role="button"],
+.btn,
+.option,
+.qcard,
+.favorite-star {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Keep the visual state change on press, without transform or timing work. */
+.qcard:active,
+.bank-page .qlist > div > .qcard:active,
+.mobile-dock-link:active,
+.btn:active:not(:disabled),
+.chip:active:not(:disabled) {
+  transform: none !important;
+}
+
+.mobile-dock-indicator {
+  transform: translate3d(calc(var(--dock-index, 0) * 100%), 0, 0) !important;
+}
+
+.mobile-dock-link[aria-current="page"] svg {
+  transform: none !important;
+}
+
+.practice-stem-block {
+  position: relative;
+  padding-right: 50px !important;
+}
+
+.practice-stem-content {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.practice-stem-block > .practice-stem-favorite {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  z-index: 4;
+}
+
+/* Favorite star: keep the user-approved pop and golden halo only. */
+.favorite-star {
+  position: relative;
+  display: grid !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  padding: 10px !important;
+  place-items: center;
+  flex: none;
+  border: 0 !important;
+  border-radius: 12px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--motion-star-line, #829cad) !important;
+  cursor: pointer;
+  isolation: isolate;
+  overflow: visible !important;
+}
+
+.favorite-star::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 220, 132, .78) 0%,
+    rgba(244, 183, 72, .34) 35%,
+    rgba(232, 163, 61, .12) 58%,
+    transparent 72%
+  );
+  opacity: 0;
+  transform: scale(.22);
+  pointer-events: none;
+}
+
+.favorite-star:hover:not(:disabled),
+.favorite-star:focus-visible {
+  background: rgba(255, 247, 224, .58) !important;
+}
+
+.favorite-star:focus-visible {
+  outline: 2px solid rgba(232, 163, 61, .62);
+  outline-offset: 1px;
+}
+
+.favorite-star:disabled {
+  cursor: wait;
+}
+
+.favorite-star-glyph {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  transform-origin: 50% 50%;
+}
+
+.favorite-star svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+}
+
+.favorite-star-outline,
+.favorite-star-fill {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.favorite-star-outline {
+  fill: rgba(255, 255, 255, .08);
+  stroke: var(--motion-star-line, #829cad);
+  stroke-width: 1.6;
+  opacity: 1;
+}
+
+.favorite-star-fill {
+  stroke: #e8a33d;
+  stroke-width: 1.6;
+  opacity: 0;
+  filter: drop-shadow(0 0 6px var(--motion-star-glow, rgba(232, 163, 61, .55)));
+}
+
+.favorite-star.is-on .favorite-star-outline {
+  opacity: .12;
+}
+
+.favorite-star.is-on .favorite-star-fill {
+  opacity: 1;
+}
+
+:root body #root .favorite-star.is-just-added .favorite-star-glyph {
+  animation: motion-star-pop 240ms var(--motion-ease-bounce, cubic-bezier(.34, 1.56, .64, 1)) both !important;
+}
+
+:root body #root .favorite-star.is-just-added::before {
+  animation: motion-star-halo 400ms cubic-bezier(.16, 1, .3, 1) both !important;
+}
+
+:root body #root .favorite-star.is-just-removed .favorite-star-glyph {
+  animation: motion-star-unfavorite 180ms ease-out both !important;
+}
+
+/* Correct / wrong marks use the same slot and drawing time. */
+.answer-block {
+  overflow: visible !important;
+  padding-right: 56px !important;
+}
+
+.practice-question-page .answer-block::after {
+  content: none !important;
+  display: none !important;
+}
+
+.practice-result-effects {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.practice-result-mark {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: none;
+  width: 38px;
+  height: 38px;
+  padding: 7px;
+  border-radius: 50%;
+  fill: none;
+  stroke-width: 2.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.practice-result-mark path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.practice-result-mark.is-check {
+  border: 1px solid rgba(33, 155, 96, .30);
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, .94), transparent 48%),
+    linear-gradient(145deg, #dcf8e9, #bcefd7);
+  stroke: #188b59;
+}
+
+.practice-result-mark.is-cross {
+  border: 1px solid rgba(177, 70, 65, .30);
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, .94), transparent 48%),
+    linear-gradient(145deg, #fbe1df, #efc2be);
+  stroke: #a3403b;
+}
+
+.practice-question-page.is-correct .practice-result-mark.is-check,
+.practice-question-page.is-wrong .practice-result-mark.is-cross {
+  display: block;
+}
+
+:root body #root .practice-question-page.is-correct .practice-result-mark.is-check path {
+  animation: motion-mark-draw 320ms cubic-bezier(.34, 1.16, .64, 1) both !important;
+}
+
+:root body #root .practice-question-page.is-wrong .practice-result-mark.is-cross path {
+  animation: motion-mark-draw 320ms cubic-bezier(.34, 1.16, .64, 1) both !important;
+}
+
+@keyframes motion-star-pop {
+  0% { transform: scale(1); }
+  48% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+@keyframes motion-star-unfavorite {
+  0% { transform: scale(1); }
+  55% { transform: scale(.86); }
+  100% { transform: scale(1); }
+}
+
+@keyframes motion-star-halo {
+  0% {
+    opacity: .88;
+    transform: scale(.22);
+  }
+  65% {
+    opacity: .32;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+
+@keyframes motion-mark-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}

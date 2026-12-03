@@ -244,6 +244,7 @@ function Question({ id }) {
   const [selIndex, setSelIndex] = useState(null);
   const [choiceOrigin, setChoiceOrigin] = useState({ index: -1, x: 0, y: 0 });
   const [sawSolution, setSawSolution] = useState(false);
+  const [feedback, setFeedback] = useState("");
   const [result, setResult] = useState("");
   const [errorType, setErrorType] = useState("");
   const [needError, setNeedError] = useState(false);
@@ -324,7 +325,7 @@ function Question({ id }) {
     setQ(null);
     setPhase("answer"); setSelIndex(null); setChoiceOrigin({ index: -1, x: 0, y: 0 });
     setSawSolution(false);
-    setResult(""); setErrorType(""); setNeedError(false); setDecided(false);
+    setFeedback(""); setResult(""); setErrorType(""); setNeedError(false); setDecided(false);
     setSaveErr("");
     setQbankPrompt(null); setQbankSubmitting(false);
     attemptRef.current = null; attemptIdRef.current = null; viewedSent.current = false;
@@ -430,6 +431,7 @@ function Question({ id }) {
     decidedRef.current = true;
     setDecided(true);
     const correct = isCorrectChoice(q, index);
+    setFeedback(correct ? "right" : "wrong");
     playFeedback(correct ? "correct" : "wrong", event.currentTarget);
     if (correct) {
       record("right", "none");
@@ -476,11 +478,13 @@ function Question({ id }) {
 
   const pickRight = (event) => {
     if (decidedRef.current || result) return;
+    setFeedback("right");
     playFeedback("correct", event.currentTarget);
     record("right", "none");
   };
   const pickWrong = (event) => {
     if (decidedRef.current || result) return;
+    setFeedback("wrong");
     playFeedback("wrong", event.currentTarget);
     if (!errorType) {
       // 先锁死判定：点了「做错了」就不能再点「做对了」改判，只允许补选错因
@@ -668,11 +672,12 @@ function Question({ id }) {
   const options = choiceOptions(q);
   const autoChoice = isChoiceType(q.type) && options.length > 0;
   const answerLocked = saving || decided || !!result;
+  const visualResult = feedback || result;
 
   return (
     <div
       ref={pageRef}
-      className={`container-narrow practice-page practice-question-page${phase === "judged" ? " has-practice-actions" : ""}${result === "right" ? " is-correct" : ""}${result === "wrong" || needError ? " is-wrong" : ""}`}
+      className={`container-narrow practice-page practice-question-page${phase === "judged" ? " has-practice-actions" : ""}${visualResult === "right" ? " is-correct" : ""}${visualResult === "wrong" || needError ? " is-wrong" : ""}`}
     >
       <div className="practice-head">
         <Link to={fromBank ? "/bank" : "/practice/start"} className="btn btn-sm btn-quiet">退出</Link>
@@ -746,8 +751,15 @@ function Question({ id }) {
         </div>
       )}
 
-      <div className="stem-block" style={{ overflowX: "auto", minWidth: 0 }}>
-        <Formula text={q.stem} block />
+      <div className="stem-block practice-stem-block">
+        <FavoriteButton
+          questionId={q.id}
+          initialFavorited={q.is_favorite}
+          className="practice-stem-favorite"
+        />
+        <div className="practice-stem-content">
+          <Formula text={q.stem} block />
+        </div>
       </div>
       <QuestionImages images={q.images} />
 
@@ -778,24 +790,27 @@ function Question({ id }) {
       {phase === "judged" && (
         <>
           <div className="answer-block">
-            {result && (
+            {visualResult && (
               <div className="practice-result-effects" aria-hidden="true">
-                <span className="practice-result-glow" />
-                <span className="practice-result-flash" />
                 <svg
-                  className="practice-result-check"
+                  className="practice-result-mark is-check"
                   viewBox="0 0 36 36"
-                  width="36"
-                  height="36"
                   focusable="false"
                 >
                   <path pathLength="1" d="M9.5 18.6 15.4 24.4 26.8 12.3" />
+                </svg>
+                <svg
+                  className="practice-result-mark is-cross"
+                  viewBox="0 0 36 36"
+                  focusable="false"
+                >
+                  <path pathLength="1" d="M10 10 26 26" />
+                  <path pathLength="1" d="M26 10 10 26" />
                 </svg>
               </div>
             )}
             <div className="practice-answer-head">
               <div className="label">答案</div>
-              <FavoriteButton questionId={q.id} initialFavorited={q.is_favorite} />
             </div>
             <Formula text={q.answer} />
           </div>

@@ -127,9 +127,6 @@ function navigateWithMotion(event, to, navigate) {
     || event.ctrlKey
     || event.shiftKey
     || event.altKey
-    || typeof document === "undefined"
-    || typeof document.startViewTransition !== "function"
-    || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
   ) {
     return;
   }
@@ -140,12 +137,7 @@ function navigateWithMotion(event, to, navigate) {
   }
 
   event.preventDefault();
-  const go = () => navigate(to);
-  try {
-    document.startViewTransition(go);
-  } catch {
-    go();
-  }
+  navigate(to);
 }
 
 function RootRedirect() {
@@ -567,108 +559,6 @@ export default function App() {
     trackPath(loc.pathname);
   }, [loc.pathname]);
 
-
-
-  // 滚动显现：内容滚进视口才浮现。
-  // 列表是异步渲染的，effect 跑的时候还没有 .qlist > article，所以这里等 DOM 出现再挂观察器。
-  useEffect(() => {
-    const SELECTOR = ".qlist > article, .settings-hub-card, .wb-tile, .panel, .card";
-    let io = null;
-    let timer = 0;
-    let tries = 0;
-    let disposed = false;
-
-    const attach = () => {
-      if (disposed) return;
-      const nodes = Array.from(document.querySelectorAll(SELECTOR));
-      if (!nodes.length) {
-        if (tries++ < 14) timer = window.setTimeout(attach, 220);
-        return;
-      }
-
-      if (window.matchMedia?.("(max-width: 720px)").matches) {
-        nodes.forEach((n) => n.classList.add("p-in"));
-        return;
-      }
-
-      if (typeof IntersectionObserver !== "function") {
-        nodes.forEach((n) => n.classList.add("p-in"));
-        return;
-      }
-
-      // 不预判视口：元素刚渲染时还没完成布局，量出来的位置是 0，预判会误判成"都在首屏"。
-      // 直接全挂上，IntersectionObserver 对已经在视口里的元素会立刻回调，等于立刻显现。
-      if (!nodes.length) return;
-      nodes.forEach((n) => n.classList.add("p-reveal"));
-
-      io = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            entry.target.classList.add("p-in");
-            io.unobserve(entry.target);
-          });
-        },
-        { threshold: 0.06, rootMargin: "0px 0px -32px 0px" }
-      );
-      nodes.forEach((n) => io.observe(n));
-
-      // 兜底：3 秒内没触发就全部显示，绝不留空白
-      timer = window.setTimeout(() => {
-        nodes.forEach((n) => n.classList.add("p-in"));
-      }, 3000);
-    };
-
-    attach();
-
-    return () => {
-      disposed = true;
-      window.clearTimeout(timer);
-      if (io) io.disconnect();
-    };
-  }, [loc.pathname]);
-
-  // 点击涟漪：点哪个按钮就从那个位置荡开一圈水纹（纯 DOM，不碰 React 状态）
-  useEffect(() => {
-    const RIPPLE_TARGETS = ".btn, .wb-tile, .wb-pill, .settings-hub-card, .chip, .nav-more-btn, .wb-hero-action";
-    const onDown = (ev) => {
-      const el = ev.target.closest(RIPPLE_TARGETS);
-      if (!el || el.dataset.noRipple === "1") return;
-      const rect = el.getBoundingClientRect();
-      const size = Math.max(rect.width, rect.height);
-      const dot = document.createElement("span");
-      dot.className = "p-ripple";
-      dot.style.width = dot.style.height = `${size}px`;
-      dot.style.left = `${ev.clientX - rect.left - size / 2}px`;
-      dot.style.top = `${ev.clientY - rect.top - size / 2}px`;
-      el.appendChild(dot);
-      window.setTimeout(() => dot.remove(), 640);
-    };
-    document.addEventListener("pointerdown", onDown, true);
-    return () => document.removeEventListener("pointerdown", onDown, true);
-  }, []);
-
-  // 光标跟随的柔光：只写两个 CSS 变量，不触发 React 重渲染
-  useEffect(() => {
-    if (!window.matchMedia?.("(pointer: fine)").matches) return undefined;
-    let frame = 0;
-    const onMove = (ev) => {
-      if (frame) return;
-      frame = window.requestAnimationFrame(() => {
-        document.documentElement.style.setProperty("--mx", ev.clientX + "px");
-        document.documentElement.style.setProperty("--my", ev.clientY + "px");
-        // 归一化的 0~1，背景网格拿它做轻微视差
-        document.documentElement.style.setProperty("--mxn", (ev.clientX / window.innerWidth).toFixed(3));
-        document.documentElement.style.setProperty("--myn", (ev.clientY / window.innerHeight).toFixed(3));
-        frame = 0;
-      });
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, []);
 
 
   const toggleSound = useCallback(() => {
