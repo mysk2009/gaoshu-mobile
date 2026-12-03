@@ -5,7 +5,14 @@ import FavoriteButton from "./FavoriteButton";
 import { formatSource } from "../lib/source";
 
 const STATUS_TEXT = { untouched: "没做过", right: "做过·对", wrong: "做错过" };
-const TYPE_TEXT = { single: "选择题", blank: "填空题", calc: "计算题", proof: "证明题" };
+const TYPE_TEXT = {
+  single: "选择题",
+  judge: "判断题",
+  truefalse: "判断题",
+  blank: "填空题",
+  calc: "计算题",
+  proof: "证明题",
+};
 
 export default function QuestionCard({
   q, selected, onSelect, onOpen, onHide, canHide, picked, onPick,
@@ -47,7 +54,7 @@ export default function QuestionCard({
 
   return (
     <article
-      className={`qcard ${picked ? "is-sel" : ""}`}
+      className={`qcard level-${level} type-${q.type || "calc"} ${picked ? "is-sel" : ""}`}
       data-sound="open"
       onClick={onOpen}
       style={{ "--lv": level, "--rail": `var(--level-${level})`, cursor: "pointer" }}

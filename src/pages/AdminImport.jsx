@@ -3045,28 +3045,32 @@ export default function AdminImport({ mode = "teacher", onDone, onClose }) {
 
   return (
     <div className="container admin-import-page">
-      <div className="label">{isStudentMode ? "我的题库" : "管理员"}</div>
-      <h1 className="h1 admin-import-title">
-        {isStudentMode ? "导入我的题" : "导入题库"}
-      </h1>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "10px 0 4px" }}>
-        {exitButton()}
-        {isStudentMode ? (
-          null
-        ) : (
-          <>
-            <Link className="btn btn-sm btn-quiet" to="/admin/review">审核队列</Link>
-            <Link className="btn btn-sm btn-quiet" to="/admin/question-new">新建题目</Link>
-            {(!isTeacherView || adminUnlocked) && (
-              <Link className="btn btn-sm btn-quiet" to="/admin/publish">发布到所有人</Link>
-            )}
-          </>
-        )}
-      </div>
-      <p className="lead admin-import-lead">
-        CSV / Excel / JSON / JSONL / 纯文本 / PDF 都认。扫描件会先确认页范围，
-        再逐页 AI 转录并进入现有的逐题预览。
-      </p>
+      <header className="admin-import-hero">
+        <div className="admin-import-hero-copy">
+          <div className="label">{isStudentMode ? "我的题库" : "管理员"}</div>
+          <h1 className="h1 admin-import-title">
+            {isStudentMode ? "导入我的题" : "导入题库"}
+          </h1>
+          <p className="lead admin-import-lead">
+            CSV / Excel / JSON / JSONL / 纯文本 / PDF 都认。扫描件会先确认页范围，
+            再逐页 AI 转录并进入现有的逐题预览。
+          </p>
+        </div>
+        <div className="admin-import-hero-actions">
+          {exitButton()}
+          {isStudentMode ? (
+            null
+          ) : (
+            <>
+              <Link className="btn btn-sm btn-quiet" to="/admin/review">审核队列</Link>
+              <Link className="btn btn-sm btn-quiet" to="/admin/question-new">新建题目</Link>
+              {(!isTeacherView || adminUnlocked) && (
+                <Link className="btn btn-sm btn-quiet" to="/admin/publish">发布到所有人</Link>
+              )}
+            </>
+          )}
+        </div>
+      </header>
 
       <div
         className={`import-drop-zone${drag ? " is-drag" : ""}${mobileImportNotice ? " has-mobile-notice" : ""}`}

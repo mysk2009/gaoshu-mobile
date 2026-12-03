@@ -11,6 +11,7 @@ import { submitToTeacher } from "../lib/qbankSubmit";
 import Formula from "../components/Formula";
 import Solution from "../components/Solution";
 import AiPanel from "../components/AiPanel";
+import AnimatedNumber from "../components/AnimatedNumber";
 import DifficultyBar from "../components/DifficultyBar";
 import ExportDialog from "../components/ExportDialog";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
@@ -20,13 +21,20 @@ import Modal from "../components/Modal";
 import AutoDismissStatus from "../components/AutoDismissStatus";
 import { formatSource } from "../lib/source";
 import {
-  isOptionSelected, isSingleChoiceCorrect, normalizeOptions,
+  choiceOptions, isChoiceType, isCorrectChoice, isOptionSelected,
 } from "../lib/options";
 import { playForTarget } from "../lib/sound";
 
 const SIZES = [8, 10, 15, 20, 30];
 const ERRORS = ["不会", "算错", "看错题", "没时间"];
-const TYPE_LABEL = { single: "选择题", blank: "填空题", calc: "计算题", proof: "证明题" };
+const TYPE_LABEL = {
+  single: "选择题",
+  judge: "判断题",
+  truefalse: "判断题",
+  blank: "填空题",
+  calc: "计算题",
+  proof: "证明题",
+};
 const PRACTICE_CLOCK_KEY = "gs_practice_clock";
 const IDLE_PAUSE_MS = 2 * 60 * 1000;
 const formatReason = (value) => {
@@ -234,6 +242,7 @@ function Question({ id }) {
   const [errExpired, setErrExpired] = useState(false);
   const [phase, setPhase] = useState("answer"); // answer | judged
   const [selIndex, setSelIndex] = useState(null);
+  const [choiceOrigin, setChoiceOrigin] = useState({ index: -1, x: 0, y: 0 });
   const [sawSolution, setSawSolution] = useState(false);
   const [result, setResult] = useState("");
   const [errorType, setErrorType] = useState("");
@@ -313,7 +322,8 @@ function Question({ id }) {
     const mySeq = ++reqSeq.current;
     setErr(""); setErrExpired(false);
     setQ(null);
-    setPhase("answer"); setSelIndex(null); setSawSolution(false);
+    setPhase("answer"); setSelIndex(null); setChoiceOrigin({ index: -1, x: 0, y: 0 });
+    setSawSolution(false);
     setResult(""); setErrorType(""); setNeedError(false); setDecided(false);
     setSaveErr("");
     setQbankPrompt(null); setQbankSubmitting(false);
@@ -404,14 +414,22 @@ function Question({ id }) {
     setPhase("judged");
   };
 
-  const chooseSingleOption = (index, event) => {
+  const chooseChoice = (index, event) => {
     if (!q || decidedRef.current || saving || result) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const hasPointer = Number.isFinite(event.clientX) && Number.isFinite(event.clientY)
+      && (event.clientX !== 0 || event.clientY !== 0);
+    setChoiceOrigin({
+      index,
+      x: hasPointer ? event.clientX - rect.left : rect.width / 2,
+      y: hasPointer ? event.clientY - rect.top : rect.height / 2,
+    });
     freezeAttemptClock();
     setSelIndex(index);
     setPhase("judged");
     decidedRef.current = true;
     setDecided(true);
-    const correct = isSingleChoiceCorrect(q, index);
+    const correct = isCorrectChoice(q, index);
     playFeedback(correct ? "correct" : "wrong", event.currentTarget);
     if (correct) {
       record("right", "none");
@@ -647,14 +665,14 @@ function Question({ id }) {
     );
   }
   if (!q) return <div className="container-narrow practice-page"><div className="loading">正在取题…</div></div>;
-  const options = normalizeOptions(q.options);
+  const options = choiceOptions(q);
+  const autoChoice = isChoiceType(q.type) && options.length > 0;
   const answerLocked = saving || decided || !!result;
-  const autoGradedSingle = q.type === "single" && options.length > 0;
 
   return (
     <div
       ref={pageRef}
-      className={`container-narrow practice-page practice-question-page${phase === "judged" ? " has-practice-actions" : ""}`}
+      className={`container-narrow practice-page practice-question-page${phase === "judged" ? " has-practice-actions" : ""}${result === "right" ? " is-correct" : ""}${result === "wrong" || needError ? " is-wrong" : ""}`}
     >
       <div className="practice-head">
         <Link to={fromBank ? "/bank" : "/practice/start"} className="btn btn-sm btn-quiet">退出</Link>
@@ -662,7 +680,7 @@ function Question({ id }) {
           <div className="progress-fill" style={{ width: `${((idx + 1) / total) * 100}%` }} />
         </div>
         <span className="dim sm num">
-          {idx + 1} / {total}
+          <AnimatedNumber value={`${idx + 1} / ${total}`} />
           <span style={{ marginLeft: 10 }}>
             用时 {String(Math.floor(elapsedSec / 60)).padStart(2, "0")}:{String(elapsedSec % 60).padStart(2, "0")}
           </span>
@@ -733,28 +751,48 @@ function Question({ id }) {
       </div>
       <QuestionImages images={q.images} />
 
+      {autoChoice && (
+        <div className="options">
+          {options.map((o, i) => (
+            <button key={i} type="button"
+              className={`option ${isOptionSelected(selIndex, i) ? "on" : ""}${choiceOrigin.index === i ? " is-choice-origin" : ""}`}
+              disabled={phase !== "answer" || answerLocked}
+              aria-pressed={isOptionSelected(selIndex, i)}
+              style={choiceOrigin.index === i
+                ? { "--choice-x": `${choiceOrigin.x}px`, "--choice-y": `${choiceOrigin.y}px` }
+                : undefined}
+              onClick={(event) => chooseChoice(i, event)}>
+              <em>{"ABCD"[i] || i + 1}</em>
+              <span style={{ flex: 1, minWidth: 0 }}><Formula text={o} /></span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {phase === "answer" && (
-        <>
-          {q.type === "single" && options.length > 0 ? (
-            <div className="options">
-              {options.map((o, i) => (
-                <button key={i} type="button"
-                  className={`option ${isOptionSelected(selIndex, i) ? "on" : ""}`}
-                  aria-pressed={isOptionSelected(selIndex, i)}
-                  onClick={(event) => chooseSingleOption(i, event)}>
-                  <em>{"ABCD"[i] || i + 1}</em>
-                  <span style={{ flex: 1, minWidth: 0 }}><Formula text={o} /></span>
-                </button>
-              ))}
-            </div>
-          ) : null}
+        !autoChoice && (
           <button type="button" className="btn btn-primary btn-lg mobile-row-action practice-submit-action" data-sound="feedback" onClick={submit}>对答案</button>
-        </>
+        )
       )}
 
       {phase === "judged" && (
         <>
           <div className="answer-block">
+            {result && (
+              <div className="practice-result-effects" aria-hidden="true">
+                <span className="practice-result-glow" />
+                <span className="practice-result-flash" />
+                <svg
+                  className="practice-result-check"
+                  viewBox="0 0 36 36"
+                  width="36"
+                  height="36"
+                  focusable="false"
+                >
+                  <path pathLength="1" d="M9.5 18.6 15.4 24.4 26.8 12.3" />
+                </svg>
+              </div>
+            )}
             <div className="practice-answer-head">
               <div className="label">答案</div>
               <FavoriteButton questionId={q.id} initialFavorited={q.is_favorite} />
@@ -775,7 +813,7 @@ function Question({ id }) {
 
           <div className="practice-review">
             <div className="side-title">你做得怎么样</div>
-            {!autoGradedSingle && !answerLocked && (
+            {!autoChoice && !answerLocked && (
               <div className="verdict">
                 <button type="button" className="btn btn-ok" data-sound="feedback"
                   data-feedback-type="correct" onClick={pickRight}>做对了</button>

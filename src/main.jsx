@@ -12,6 +12,9 @@ import "./styles/round6.css";
 import "./styles/round9.css";
 import "./styles/round10.css";
 import "./styles/round12.css";
+import "./styles/visual-upgrade.css";
+import "./styles/visual-2026.css";
+import "./styles/motion-2026.css";
 import "./styles/print.css";
 import App from "./App";
 

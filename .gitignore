@@ -41,3 +41,7 @@ mobile_round*_report.md
 
 tmp_push_*.py
 filelist.txt
+
+tmp/
+tmp_*.py
+filelist.txt

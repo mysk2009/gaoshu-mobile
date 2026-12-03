@@ -24,6 +24,8 @@ import {
 const syncLocalMemory = new Map();
 const HIDDEN_TYPE_LABELS = {
   single: "选择题",
+  judge: "判断题",
+  truefalse: "判断题",
   blank: "填空题",
   calc: "计算题",
   proof: "证明题",
@@ -692,55 +694,88 @@ export default function Settings() {
   }
 
   return (
-    <div className="container-narrow">
-      <div className="label">设置</div>
-      <h1 className="h1" style={{ marginTop: 6 }}>只影响这台设备</h1>
-      <div className="settings-hub">
-        {syncVisible && (
-          <button type="button" className="settings-hub-card" onClick={() => setActivePanel("sync")}>
-            <strong>提交给老师</strong>
-            <span>填班级码、口令、学号姓名，一键提交学习记录</span>
+    <div className="container-narrow settings-page">
+      <header className="settings-hero">
+        <div className="settings-hero-copy">
+          <div className="label">设置</div>
+          <h1 className="h1">只影响这台设备</h1>
+        </div>
+        <span className="settings-hero-orbit" aria-hidden="true">
+          <i />
+          <i />
+        </span>
+      </header>
+
+      <section className="settings-section" aria-labelledby="settings-common-title">
+        <div className="settings-section-heading">
+          <h2 id="settings-common-title">常用设置</h2>
+          <span aria-hidden="true" />
+        </div>
+        <div className="settings-hub">
+          {syncVisible && (
+            <button type="button" className="settings-hub-card" onClick={() => setActivePanel("sync")}>
+              <span className="settings-row-copy">
+                <strong>提交给老师</strong>
+                <span>填班级码、口令、学号姓名，一键提交学习记录</span>
+              </span>
+              <span className="settings-row-chevron" aria-hidden="true">›</span>
+            </button>
+          )}
+          <button type="button" className="settings-hub-card" onClick={() => setActivePanel("ai")}>
+            <span className="settings-row-copy">
+              <strong>AI 用的 Key</strong>
+              <span>{user?.role === "teacher"
+                ? (saved.key ? "已配置：可讲题、可分析作答，导入题库时还能自动标知识点和难度、补解析、修公式" : "没配置：AI 讲题、分析和导入题库的自动标注都用不了")
+                : user?.role === "student"
+                  ? (saved.key ? "已配置：可讲题、可分析作答" : "没配置：AI 讲题用不了")
+                  : (saved.key ? "已配置：可讲题，导入题库时还能自动标知识点和难度、补解析" : "没配置：AI 讲题用不了，自己导入题目时也没法自动标知识点和难度")}</span>
+            </span>
+            <span className="settings-row-chevron" aria-hidden="true">›</span>
           </button>
-        )}
-        <button type="button" className="settings-hub-card" onClick={() => setActivePanel("ai")}>
-          <strong>AI 用的 Key</strong>
-          <span>{user?.role === "teacher"
-            ? (saved.key ? "已配置：可讲题、可分析作答，导入题库时还能自动标知识点和难度、补解析、修公式" : "没配置：AI 讲题、分析和导入题库的自动标注都用不了")
-            : user?.role === "student"
-              ? (saved.key ? "已配置：可讲题、可分析作答" : "没配置：AI 讲题用不了")
-              : (saved.key ? "已配置：可讲题，导入题库时还能自动标知识点和难度、补解析" : "没配置：AI 讲题用不了，自己导入题目时也没法自动标知识点和难度")}</span>
-        </button>
-        {user?.role !== "student" && (
-        <button type="button" className="settings-hub-card" onClick={() => setActivePanel("admin")}>
-          <strong>管理员口令</strong>
-          <span>{admin ? "已进入管理员模式，点开可切换口令" : "输入口令直接进运营页"}</span>
-        </button>
-        )}
-        {(!user || user.role === "student") && (
-          <button
-            type="button"
-            className="settings-hub-card"
-            onClick={() => {
-              setActivePanel("archive");
-              setArchiveError("");
-              setArchiveStatus("");
-            }}
-          >
-            <strong>导入档案</strong>
-            <span>换手机或电脑时，粘贴或选择之前导出的 JSON 档案</span>
+          {user?.role !== "student" && (
+          <button type="button" className="settings-hub-card" onClick={() => setActivePanel("admin")}>
+            <span className="settings-row-copy">
+              <strong>管理员口令</strong>
+              <span>{admin ? "已进入管理员模式，点开可切换口令" : "输入口令直接进运营页"}</span>
+            </span>
+            <span className="settings-row-chevron" aria-hidden="true">›</span>
           </button>
-        )}
-        <button type="button" className="settings-hub-card" onClick={() => setActivePanel("sound")}>
-          <strong>音效</strong>
-          <span>{soundOn ? "已开启 · 点按钮有轻反馈" : "当前已关闭"}</span>
-        </button>
-        {user?.role === "teacher" && (
-          <button type="button" className="settings-hub-card" onClick={() => nav("/teacher")}>
-            <strong>教师入口</strong>
-            <span>看班级名单、讲评清单、分析学生作答</span>
+          )}
+          {(!user || user.role === "student") && (
+            <button
+              type="button"
+              className="settings-hub-card"
+              onClick={() => {
+                setActivePanel("archive");
+                setArchiveError("");
+                setArchiveStatus("");
+              }}
+            >
+              <span className="settings-row-copy">
+                <strong>导入档案</strong>
+                <span>换手机或电脑时，粘贴或选择之前导出的 JSON 档案</span>
+              </span>
+              <span className="settings-row-chevron" aria-hidden="true">›</span>
+            </button>
+          )}
+          <button type="button" className="settings-hub-card" onClick={() => setActivePanel("sound")}>
+            <span className="settings-row-copy">
+              <strong>音效</strong>
+              <span>{soundOn ? "已开启 · 点按钮有轻反馈" : "当前已关闭"}</span>
+            </span>
+            <span className="settings-row-chevron" aria-hidden="true">›</span>
           </button>
-        )}
-      </div>
+          {user?.role === "teacher" && (
+            <button type="button" className="settings-hub-card" onClick={() => nav("/teacher")}>
+              <span className="settings-row-copy">
+                <strong>教师入口</strong>
+                <span>看班级名单、讲评清单、分析学生作答</span>
+              </span>
+              <span className="settings-row-chevron" aria-hidden="true">›</span>
+            </button>
+          )}
+        </div>
+      </section>
 
       {activePanel === "archive" && (
         <Modal title="导入学习档案" onClose={closePanel} width={680}>
@@ -1167,41 +1202,43 @@ export default function Settings() {
 
         </Modal>
       )}
-      <div className="rule" style={{ margin: "40px 0" }} />
-
-      <div className="side-title" style={{ display: "flex", alignItems: "center" }}>
-        掌握度会随时间衰减
-        <Hint label="掌握度衰减说明" text="按艾宾浩斯遗忘曲线折算：隔 t 天不练，掌握度剩 exp(−t/S)，其中 S = 半衰期 ÷ ln2。天数越小忘得越快；默认 10 天，可按自己的复习节奏改，改完立刻按新参数重算。" />
-      </div>
-      {!user && <div className="dim sm" style={{ marginTop: 8 }}>登录后可以设置自己的掌握度半衰期。</div>}
-      {user && (
-        <div className="field" style={{ marginTop: 12 }}>
-          <label htmlFor="half-life">半衰期（天）</label>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <input
-              id="half-life" className="input" type="number" min="1" max="365" step="1"
-              style={{ maxWidth: 180 }}
-              value={halfLifeDays} onChange={(e) => setHalfLifeDays(e.target.value)}
-            />
-            <button type="button" className="btn btn-primary" onClick={saveHalfLife}
-              disabled={halfLifeBusy}>
-              {halfLifeBusy ? "保存中…" : "保存"}
-            </button>
-          </div>
-          
+      <section className="settings-section" aria-labelledby="settings-learning-title">
+        <div className="settings-section-heading">
+          <h2 id="settings-learning-title">学习记录</h2>
+          <span aria-hidden="true" />
         </div>
-      )}
 
-      <div className="rule" style={{ margin: "40px 0" }} />
-
-
-
-      {showHiddenInline && (
-        <>
-          <div className="side-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            我折叠的题
-            <span className="dim xs">共 {hiddenList.length} 道 · 点右边恢复</span>
+        <div className="settings-panel">
+          <div className="settings-row">
+            <div className="settings-row-copy">
+              <strong className="settings-row-title">
+                掌握度会随时间衰减
+                <Hint label="掌握度衰减说明" text="按艾宾浩斯遗忘曲线折算：隔 t 天不练，掌握度剩 exp(−t/S)，其中 S = 半衰期 ÷ ln2。天数越小忘得越快；默认 10 天，可按自己的复习节奏改，改完立刻按新参数重算。" />
+              </strong>
+              {!user && <span>登录后可以设置自己的掌握度半衰期。</span>}
+              {user && <label className="settings-row-label" htmlFor="half-life">半衰期（天）</label>}
+            </div>
+            {user && (
+              <div className="settings-row-control settings-half-life-control">
+                <input
+                  id="half-life" className="input" type="number" min="1" max="365" step="1"
+                  value={halfLifeDays} onChange={(e) => setHalfLifeDays(e.target.value)}
+                />
+                <button type="button" className="btn btn-primary" onClick={saveHalfLife}
+                  disabled={halfLifeBusy}>
+                  {halfLifeBusy ? "保存中…" : "保存"}
+                </button>
+              </div>
+            )}
           </div>
+        </div>
+
+        {showHiddenInline && (
+          <div className="settings-subsection">
+            <div className="settings-subheading">
+              <strong>我折叠的题</strong>
+              <span>共 {hiddenList.length} 道 · 点右边恢复</span>
+            </div>
           {hiddenLoading && <div className="loading" style={{ marginTop: 8 }}>正在读取折叠列表…</div>}
           {!hiddenLoading && hiddenError && (
             <div className="notice" style={{ marginTop: 8, borderLeftColor: "var(--bad)" }}>
@@ -1258,35 +1295,57 @@ export default function Settings() {
               })}
             </div>
           )}
-          <div className="rule" style={{ margin: "32px 0" }} />
-        </>
-      )}
+          </div>
+        )}
+      </section>
 
-      <div className="side-title">应用更新</div>
-      <div className="dim xs" style={{ marginTop: 8 }}>
-        强制重新检查网页版本并清理旧网页缓存；本机练习记录不会受影响。
-      </div>
-      <button
-        type="button"
-        className="btn"
-        style={{ marginTop: 12 }}
-        onClick={forceCheckAppUpdate}
-        disabled={swUpdateChecking}
-      >
-        {swUpdateChecking ? "正在检查…" : "强制检查更新"}
-      </button>
+      <section className="settings-section" aria-labelledby="settings-maintenance-title">
+        <div className="settings-section-heading">
+          <h2 id="settings-maintenance-title">应用与维护</h2>
+          <span aria-hidden="true" />
+        </div>
+        <div className="settings-panel">
+          <div className="settings-row">
+            <div className="settings-row-copy">
+              <strong className="settings-row-title">应用更新</strong>
+              <span>强制重新检查网页版本并清理旧网页缓存；本机练习记录不会受影响。</span>
+            </div>
+            <div className="settings-row-control">
+              <button
+                type="button"
+                className="btn"
+                onClick={forceCheckAppUpdate}
+                disabled={swUpdateChecking}
+              >
+                {swUpdateChecking ? "正在检查…" : "强制检查更新"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
 
-      <div className="rule" style={{ margin: "32px 0" }} />
-
-      <div className="side-title">本机数据</div>
-      <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-        <button type="button" className="btn btn-bad" onClick={() => setConfirmClear(true)}>清空本机数据</button>
-        {user && <button type="button" className="btn" onClick={doLogout}>退出登录</button>}
-        <Link className="btn btn-quiet" to="/about">免责声明</Link>
-      </div>
-      <div className="dim xs" style={{ marginTop: 8 }}>
-        清空的是这台设备上的 Key、登录态和练习单；服务器上的作答记录不动（需要删除请按关于页第 4 条申请）。
-      </div>
+      <section className="settings-section settings-danger-zone" aria-labelledby="settings-local-title">
+        <div className="settings-section-heading">
+          <h2 id="settings-local-title">本机数据</h2>
+          <span aria-hidden="true" />
+        </div>
+        <div className="settings-danger-card">
+          <div className="settings-danger-copy">
+            <strong>清空的是这台设备上的 Key、登录态和练习单；服务器上的作答记录不动（需要删除请按关于页第 4 条申请）。</strong>
+          </div>
+          <div className="settings-danger-actions">
+            <button type="button" className="settings-danger-action is-destructive" onClick={() => setConfirmClear(true)}>
+              清空本机数据
+            </button>
+            {user && (
+              <button type="button" className="settings-danger-action" onClick={doLogout}>
+                退出登录
+              </button>
+            )}
+            <Link className="settings-danger-action is-link" to="/about">免责声明</Link>
+          </div>
+        </div>
+      </section>
 
       {confirmClear && (
         <Modal title="确定清空本机数据？" onClose={() => setConfirmClear(false)}>

@@ -230,7 +230,7 @@ export async function pickQuestions(candidates, profileSummary, want = 8, signal
 
   const candidateRows = []
   const allowed = new Set()
-  for (const item of Array.isArray(candidates) ? candidates : []) {
+  for (const item of (Array.isArray(candidates) ? candidates : []).slice(0, 100)) {
     const id = String(item?.id ?? '').trim()
     if (!id || allowed.has(id)) continue
     allowed.add(id)
@@ -296,7 +296,7 @@ export async function pickQuestions(candidates, profileSummary, want = 8, signal
       const why = String(item?.why ?? '').trim()
       if (!allowed.has(id) || seen.has(id) || !why) continue
       seen.add(id)
-      picked.push({ id, why: Array.from(why).slice(0, 20).join('') })
+      picked.push({ id, why: Array.from(why).slice(0, 60).join('') })
       if (picked.length >= count) break
     }
     if (!picked.length) throw new Error('选题结果没有有效候选')

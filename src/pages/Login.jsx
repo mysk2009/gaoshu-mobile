@@ -33,37 +33,39 @@ export default function Login() {
   };
 
   return (
-    <div className="container-form">
-      <div className="label">{mode === "login" ? "登录" : "注册"}</div>
-      <h1 className="h1" style={{ marginTop: 6, fontSize: 28 }}>
-        {mode === "login" ? "回到你的档案" : "开一个账号"}
-      </h1>
-      <p className="sm muted" style={{ marginTop: 8 }}>
-        只要昵称和密码。不要学号、手机号、邮箱，也不做实名。
-      </p>
+    <div className="container-form login-page">
+      <header className="login-hero">
+        <span className="login-hero-mark" aria-hidden="true">∫</span>
+        <div>
+          <div className="label">{mode === "login" ? "登录" : "注册"}</div>
+          <h1 className="h1">
+            {mode === "login" ? "回到你的档案" : "开一个账号"}
+          </h1>
+          <p className="sm muted">
+            只要昵称和密码。不要学号、手机号、邮箱，也不做实名。
+          </p>
+        </div>
+      </header>
       {(authExpired || (loc.state && loc.state.authExpired)) && (
         <div className="notice" style={{ marginTop: 16, borderLeftColor: "var(--bad)" }}>
           登录已失效，请重新登录。
         </div>
       )}
 
-      <div style={{ display: "flex", gap: 4, marginTop: 24, borderBottom: "1px solid var(--line)" }}>
+      <div className="login-card">
+      <div className="login-mode-tabs">
         {[["login", "登录"], ["register", "注册"]].map(([k, label]) => (
           <button
             key={k} type="button" onClick={() => { setMode(k); setErr(""); }}
-            style={{
-              background: "none", border: 0, padding: "8px 12px", cursor: "pointer",
-              fontSize: "var(--sm)", color: mode === k ? "var(--ink)" : "var(--ink-3)",
-              borderBottom: mode === k ? "2px solid var(--accent)" : "2px solid transparent",
-              marginBottom: -1,
-            }}
+            className={mode === k ? "is-active" : ""}
+            aria-pressed={mode === k}
           >
             {label}
           </button>
         ))}
       </div>
 
-      <form onSubmit={submit} style={{ marginTop: 24 }}>
+      <form className="login-form" onSubmit={submit}>
         <div className="field">
           <label htmlFor="n">昵称</label>
           <input id="n" className="input" value={nickname} onChange={(e) => setNickname(e.target.value)}
@@ -89,8 +91,9 @@ export default function Login() {
           {busy ? "稍等…" : mode === "login" ? "登录" : "注册并开始"}
         </button>
       </form>
+      </div>
 
-      <p className="dim xs" style={{ marginTop: 16 }}>
+      <p className="dim xs login-legal">
         继续即表示同意 <Link to="/about" style={{ color: "var(--accent)" }}>免责声明</Link>。
       </p>
     </div>

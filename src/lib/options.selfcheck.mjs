@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import {
+  choiceOptions,
   ensureMathDollars,
+  isCorrectChoice,
+  isChoiceType,
   isOptionSelected,
   normalizeOptions,
+  normalizeChoiceAnswer,
   optionLetter,
   selectionSnapshot,
   splitOptionLabels,
@@ -56,4 +60,33 @@ assert.deepEqual(selectionSnapshot(distinct, 2), {
 assert.equal(isOptionSelected(2, 1), false);
 assert.equal(optionLetter(3), "D");
 
-console.log("options selfcheck: PASS 15/15");
+for (const value of ["A", "$A$", "A.", "a", " A ", "Ａ", "（Ａ）"]) {
+  assert.equal(normalizeChoiceAnswer(value), "A");
+}
+assert.equal(
+  isCorrectChoice(
+    { type: "single", options: ["甲", "乙", "丙", "丁"], answer: "$C$" },
+    2,
+  ),
+  true,
+);
+assert.equal(
+  isCorrectChoice(
+    { type: "single", options: ["甲", "乙", "丙", "丁"], answer: "C." },
+    1,
+  ),
+  false,
+);
+assert.equal(isChoiceType("judge"), true);
+assert.equal(isChoiceType("truefalse"), true);
+assert.deepEqual(choiceOptions({ type: "judge", options: [] }), ["正确", "错误"]);
+assert.equal(
+  isCorrectChoice({ type: "judge", options: [], answer: "√" }, 0),
+  true,
+);
+assert.equal(
+  isCorrectChoice({ type: "truefalse", options: [], answer: "错误" }, 1),
+  true,
+);
+
+console.log("options selfcheck: PASS 28/28");

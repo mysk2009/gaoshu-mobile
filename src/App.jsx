@@ -119,6 +119,35 @@ function DockIcon({ name }) {
   );
 }
 
+function navigateWithMotion(event, to, navigate) {
+  if (
+    event.defaultPrevented
+    || event.button !== 0
+    || event.metaKey
+    || event.ctrlKey
+    || event.shiftKey
+    || event.altKey
+    || typeof document === "undefined"
+    || typeof document.startViewTransition !== "function"
+    || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return;
+  }
+
+  const destination = new URL(to, window.location.href);
+  if (destination.pathname === window.location.pathname && destination.search === window.location.search) {
+    return;
+  }
+
+  event.preventDefault();
+  const go = () => navigate(to);
+  try {
+    document.startViewTransition(go);
+  } catch {
+    go();
+  }
+}
+
 function RootRedirect() {
   const nav = useNavigate();
 
@@ -134,6 +163,8 @@ function RootRedirect() {
 }
 
 function MobileDock({ user, viewRole }) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const role = viewRole || roleOf(user);
   const items = role === ROLE.TEACHER
     ? [
@@ -153,13 +184,34 @@ function MobileDock({ user, viewRole }) {
           { to: "/home", icon: "home", label: "首页", end: true },
           { to: "/bank", icon: "bank", label: "题库" },
           { to: "/practice/start", icon: "practice", label: "练习" },
-          { to: user ? "/me" : "/login", icon: "profile", label: user ? "我的" : "登录" },
-        ];
+        { to: user ? "/me" : "/login", icon: "profile", label: user ? "我的" : "登录" },
+      ];
+  const activeIndex = items.findIndex((item) => (
+    item.end
+      ? location.pathname === item.to
+      : location.pathname === item.to || location.pathname.startsWith(`${item.to}/`)
+  ));
 
   return (
-    <nav className="mobile-dock" aria-label="手机端主导航" data-page-chrome="bottom">
+    <nav
+      className="mobile-dock"
+      aria-label="手机端主导航"
+      data-page-chrome="bottom"
+      style={{
+        "--dock-count": Math.max(1, items.length),
+        "--dock-index": Math.max(0, activeIndex),
+        "--dock-active": activeIndex >= 0 ? 1 : 0,
+      }}
+    >
+      <span className="mobile-dock-indicator" aria-hidden="true"><i /></span>
       {items.map((item) => (
-        <NavLink key={item.label} to={item.to} end={item.end} className="mobile-dock-link">
+        <NavLink
+          key={item.label}
+          to={item.to}
+          end={item.end}
+          className="mobile-dock-link"
+          onClick={(event) => navigateWithMotion(event, item.to, navigate)}
+        >
           <DockIcon name={item.icon} />
           <span>{item.label}</span>
         </NavLink>
@@ -170,6 +222,7 @@ function MobileDock({ user, viewRole }) {
 
 function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchViewRole }) {
   const loc = useLocation();
+  const navigate = useNavigate();
   const [navOpen, setNavOpen] = useState(false);
   const navMoreRef = useRef(null);
 
@@ -187,7 +240,12 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
   return (
     <header className="masthead" data-page-chrome="top">
       <div className="masthead-inner">
-        <NavLink to="/home" className="brand" title="回首页">
+        <NavLink
+          to="/home"
+          className="brand"
+          title="回首页"
+          onClick={(event) => navigateWithMotion(event, "/home", navigate)}
+        >
           <span className="brand-mark" aria-hidden="true">∫</span>
           <span className="brand-name">
             <span className="brand-name-wide">大学数学学科题目推荐系统</span>
@@ -196,7 +254,13 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
           <span className="brand-sub">同济八版 · 上册</span>
         </NavLink>
         <nav className="nav">
-          <NavLink to="/home" className={({ isActive }) => (isActive ? "active" : "")}>首页</NavLink>
+          <NavLink
+            to="/home"
+            className={({ isActive }) => (isActive ? "active" : "")}
+            onClick={(event) => navigateWithMotion(event, "/home", navigate)}
+          >
+            首页
+          </NavLink>
           <div className="nav-more" ref={navMoreRef}>
             <button
               type="button"
@@ -217,7 +281,10 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
                     end={link.end}
                     role="menuitem"
                     className={({ isActive }) => (isActive ? "active" : "")}
-                    onClick={() => setNavOpen(false)}
+                    onClick={(event) => {
+                      setNavOpen(false);
+                      navigateWithMotion(event, link.to, navigate);
+                    }}
                   >
                     <span aria-hidden="true">{link.icon}</span>
                     {link.label}
@@ -233,7 +300,10 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
               to="/home"
               className={viewRole === ROLE.STUDENT ? "is-active" : ""}
               aria-current={viewRole === ROLE.STUDENT ? "page" : undefined}
-              onClick={() => onSwitchViewRole(ROLE.STUDENT)}
+              onClick={(event) => {
+                onSwitchViewRole(ROLE.STUDENT);
+                navigateWithMotion(event, "/home", navigate);
+              }}
             >
               学生
             </NavLink>
@@ -244,6 +314,7 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
               title={canEnterTeacherView(user) ? "切换到教师界面" : "当前账号不是教师"}
               onClick={(event) => {
                 if (!onSwitchViewRole(ROLE.TEACHER)) event.preventDefault();
+                else navigateWithMotion(event, "/home", navigate);
               }}
             >
               老师
@@ -253,6 +324,7 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
               className={({ isActive }) => `header-admin-entry${isActive ? " is-active" : ""}`}
               aria-label="运营入口"
               title="运营入口：管理员功能需要管理员口令"
+              onClick={(event) => navigateWithMotion(event, "/admin", navigate)}
             >
               运营
             </NavLink>
@@ -260,12 +332,21 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
           {!authReady ? (
             <span className="btn btn-sm btn-quiet auth-action" aria-live="polite">正在恢复…</span>
           ) : user ? (
-            <NavLink to="/me" className="btn btn-sm btn-quiet auth-action">
+            <NavLink
+              to="/me"
+              className="btn btn-sm btn-quiet auth-action"
+              onClick={(event) => navigateWithMotion(event, "/me", navigate)}
+            >
               <span className="header-role">{roleLabel(user)}</span>
               <span className="header-user-name">{user.nickname}</span>
             </NavLink>
           ) : (
-            <NavLink to="/login" className="btn btn-sm btn-quiet auth-action" aria-label="登录 / 注册">
+            <NavLink
+              to="/login"
+              className="btn btn-sm btn-quiet auth-action"
+              aria-label="登录 / 注册"
+              onClick={(event) => navigateWithMotion(event, "/login", navigate)}
+            >
               <span className="auth-label-wide">登录 / 注册</span>
               <span className="auth-label-compact">登录</span>
             </NavLink>
@@ -275,6 +356,7 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
             className={({ isActive }) => `header-settings-link${isActive ? " active" : ""}`}
             aria-label="设置"
             title="设置"
+            onClick={(event) => navigateWithMotion(event, "/settings", navigate)}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
               strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

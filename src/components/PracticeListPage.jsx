@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import AnimatedNumber from './AnimatedNumber'
 import Formula from './Formula'
 import ExportDialog from './ExportDialog'
 import { getAttempts, getMeta } from '../lib/localdb'
@@ -7,6 +8,9 @@ const TYPE_LABELS = {
   calc: '计算题',
   proof: '证明题',
   single: '选择题',
+  judge: '判断题',
+  truefalse: '判断题',
+  blank: '填空题',
 }
 
 function attemptIsCurrent(attempt, plan) {
@@ -116,6 +120,19 @@ export default function PracticeListPage({
           <span className="loader" aria-hidden="true" />
           <strong>正在读取练习单</strong>
         </section>
+        <section className="motion-skeleton-list" aria-hidden="true">
+          {[0, 1, 2].map((item) => (
+            <div className="skeleton-card motion-skeleton-card" key={item}>
+              <div className="motion-skeleton-meta">
+                <span />
+                <span />
+              </div>
+              <span className="motion-skeleton-line is-wide" />
+              <span className="motion-skeleton-line" />
+              <span className="motion-skeleton-line is-short" />
+            </div>
+          ))}
+        </section>
       </main>
     )
   }
@@ -187,7 +204,7 @@ export default function PracticeListPage({
         </div>
         <div className="practice-progress-number" aria-label={`已完成 ${completed.length} / ${items.length}`}>
           <strong>
-            {completed.length}/{items.length}
+            <AnimatedNumber value={`${completed.length}/${items.length}`} />
           </strong>
           <span>已完成</span>
         </div>
@@ -212,7 +229,10 @@ export default function PracticeListPage({
           <strong>
             {correct} 对 · {items.length - correct} 错
           </strong>
-          <p>正确率 {Math.round((correct / items.length) * 100)}%</p>
+          <p>
+            正确率{' '}
+            <AnimatedNumber value={`${Math.round((correct / items.length) * 100)}%`} />
+          </p>
         </section>
       )}
 

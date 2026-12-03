@@ -5,6 +5,7 @@ import { useApp } from "../App";
 import { getLearnerUserId, getLlm } from "../lib/store";
 import Markdown from "../components/Markdown";
 import Hint from "../components/Hint";
+import AnimatedNumber from "../components/AnimatedNumber";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
 import { InstallAppLauncher as MobileAppEntry } from "../components/InstallApp";
 import Modal from "../components/Modal";
@@ -329,12 +330,14 @@ export default function Profile() {
 
       <div className="stat-row">
         <div>
-          <div className="stat-value num">{profile.overall.done}</div>
+          <div className="stat-value num">
+            <AnimatedNumber value={profile.overall.done} />
+          </div>
           <div className="stat-label">累计做题</div>
         </div>
         <div>
           <div className="stat-value num">
-            {overallRate === null ? "—" : `${overallRate}%`}
+            <AnimatedNumber value={overallRate === null ? "—" : `${overallRate}%`} />
           </div>
           <div className="stat-label">总正确率</div>
         </div>
@@ -393,7 +396,7 @@ export default function Profile() {
               />
             </span>
             <span className="sm num dim mastery-value">
-              掌握度 {masteryText}
+              掌握度 <AnimatedNumber value={masteryText} />
             </span>
             <span className="mastery-meta">
               半衰期 {topic.half_life_days} 天 · 7 天后约 {mastery7d} · {
@@ -455,7 +458,9 @@ export default function Profile() {
                     style={{ width: `${100 - rate}%` }}
                   />
                 </span>
-                <span className="profile-level-rate num">{rate}%</span>
+                <span className="profile-level-rate num">
+                  <AnimatedNumber value={`${rate}%`} />
+                </span>
               </div>
             );
           })}
