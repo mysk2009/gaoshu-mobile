@@ -5,6 +5,10 @@
   --motion-ease-bounce: cubic-bezier(.34, 1.56, .64, 1);
   --motion-star-line: #829cad;
   --motion-star-glow: rgba(232, 163, 61, .55);
+  --dock-height: 60px;
+  --dock-space:
+    calc(var(--dock-height) + env(safe-area-inset-bottom, 0px));
+  --dock-clearance: 9px;
 }
 
 /* One very slow, low-amplitude background layer. */
@@ -434,13 +438,16 @@
 
 /* The dock has one shared rail that glides between destinations. */
 .mobile-dock {
-  position: relative;
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
   overflow: hidden;
 }
 
 .mobile-dock-indicator {
   position: absolute;
-  bottom: max(4px, env(safe-area-inset-bottom));
+  bottom: calc(6px + env(safe-area-inset-bottom, 0px));
   left: 0;
   z-index: 2;
   display: grid;
@@ -772,8 +779,39 @@
     display: block !important;
   }
 
+  .mobile-dock {
+    position: fixed !important;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 70;
+    display: flex;
+    width: 100%;
+    max-width: none;
+    min-height: var(--dock-height);
+    margin: 0;
+    padding: 5px 0 calc(6px + env(safe-area-inset-bottom, 0px));
+    border-radius: 12px 12px 0 0;
+    align-items: stretch;
+  }
+
+  .mobile-dock-link {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    min-height: 48px;
+    padding: 4px 2px !important;
+    border-radius: 10px;
+    color: #617886 !important;
+    touch-action: manipulation;
+  }
+
+  .mobile-dock-link[aria-current="page"] {
+    color: #0f7781 !important;
+  }
+
   .mobile-dock-indicator {
-    bottom: max(3px, env(safe-area-inset-bottom));
+    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
   }
 
   .skeleton-card::after,

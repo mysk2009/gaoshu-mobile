@@ -12,9 +12,7 @@
 @media (max-width: 820px) {
   .page {
     padding-right: var(--r10-page-gutter) !important;
-    padding-bottom:
-      calc(var(--gs-mobile-dock-height, 69px) + 24px)
-      !important;
+    padding-bottom: calc(var(--dock-space) + var(--dock-clearance)) !important;
     padding-left: var(--r10-page-gutter) !important;
   }
 

@@ -228,7 +228,7 @@
     position: fixed;
     z-index: 65;
     right: 10px;
-    bottom: var(--gs-mobile-dock-height, 69px);
+    bottom: calc(var(--dock-space) + var(--dock-clearance));
     left: 10px;
     margin: 0 auto;
     padding: 8px 10px;
@@ -269,7 +269,7 @@
   position: fixed;
   z-index: 80;
   right: 16px;
-  bottom: calc(var(--gs-mobile-dock-height, 0px) + 16px);
+  bottom: calc(var(--dock-space) + 16px);
   left: 16px;
   width: min(520px, calc(100vw - 32px));
   margin: 0 auto;
@@ -295,6 +295,6 @@
 
 @media (max-width: 820px) {
   .practice-question-page .practice-record-status {
-    bottom: calc(var(--gs-mobile-dock-height, 69px) + 74px);
+    bottom: calc(var(--dock-space) + 74px);
   }
 }
