@@ -16,8 +16,11 @@ const imageUrl = (value) => {
 export default function QuestionImages({ images, qid, enabled = false, compact = false }) {
   const [active, setActive] = useState("");
   const [loaded, setLoaded] = useState(() => images || imageCache.get(qid) || []);
+  const [failed, setFailed] = useState(() => new Set());
 
   useEffect(() => {
+    setFailed(new Set());
+    setActive("");
     if (images) {
       imageCache.set(qid, images);
       setLoaded(images);
@@ -45,25 +48,51 @@ export default function QuestionImages({ images, qid, enabled = false, compact =
   const urls = [...new Set((loaded || []).filter(Boolean).map(imageUrl))];
   if (urls.length === 0) return null;
 
+  const markFailed = (url) => {
+    setFailed((current) => {
+      if (current.has(url)) return current;
+      const next = new Set(current);
+      next.add(url);
+      return next;
+    });
+    setActive((current) => current === url ? "" : current);
+  };
+
   return (
     <div
       className={`question-images ${compact ? "is-compact" : ""}`.trim()}
       onClick={(event) => event.stopPropagation()}
     >
       {urls.map((url, index) => (
-        <button
-          key={url}
-          type="button"
-          className="question-image-button"
-          onClick={() => setActive(url)}
-          aria-label={`放大第 ${index + 1} 张题目配图`}
-        >
-          <img src={url} alt={`题目配图 ${index + 1}`} loading="lazy" />
-        </button>
+        failed.has(url) ? (
+          <p className="question-image-error" role="status" key={url}>
+            配图加载失败
+          </p>
+        ) : (
+          <button
+            key={url}
+            type="button"
+            className="question-image-button"
+            onClick={() => setActive(url)}
+            aria-label={`放大第 ${index + 1} 张题目配图`}
+          >
+            <img
+              src={url}
+              alt={`题目配图 ${index + 1}`}
+              loading="lazy"
+              onError={() => markFailed(url)}
+            />
+          </button>
+        )
       ))}
       {active && (
         <Modal onClose={() => setActive("")} width={1040} className="question-image-modal">
-          <img className="question-image-full" src={active} alt="题目配图放大" />
+          <img
+            className="question-image-full"
+            src={active}
+            alt="题目配图放大"
+            onError={() => markFailed(active)}
+          />
         </Modal>
       )}
     </div>

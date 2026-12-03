@@ -12,6 +12,7 @@ import Modal from "../components/Modal";
 import Hint from "../components/Hint";
 import DifficultyBar from "../components/DifficultyBar";
 import Formula from "../components/Formula";
+import QuestionImages from "../components/QuestionImages";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
 import { getLevel, play, setLevel, SOUND_LEVEL_EVENT } from "../lib/sound";
 import {
@@ -1238,6 +1239,12 @@ export default function Settings() {
                       <div className="settings-hidden-stem">
                         <Formula text={hiddenStemPreview(item.stem)} />
                       </div>
+                      <QuestionImages
+                        images={Array.isArray(item.images) ? item.images : undefined}
+                        qid={item.id}
+                        enabled={!Array.isArray(item.images)}
+                        compact
+                      />
                     </div>
                     <button
                       type="button"

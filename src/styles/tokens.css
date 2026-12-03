@@ -440,11 +440,12 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 
 .question-images {
   display: flex; flex-direction: column; align-items: center; gap: var(--s3);
-  margin: var(--s4) 0 12px; max-width: 100%; min-width: 0;
+  margin: var(--s4) 0 12px; max-width: 100%; min-width: 0; overflow: hidden;
 }
 .question-image-button {
   display: block; position: relative; width: 100%; max-width: 100%; padding: 0; border: 0;
-  border-radius: var(--r-sm); background: transparent; cursor: zoom-in;
+  min-width: 0; overflow: hidden; border-radius: var(--r-sm);
+  background: transparent; cursor: zoom-in;
 }
 .question-image-button img {
   display: block; width: auto; height: auto; max-width: 100%; max-height: min(340px, 42vh);
@@ -453,6 +454,10 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 }
 .question-images.is-compact { align-items: stretch; margin: var(--s3) 0 0; }
 .question-images.is-compact .question-image-button img { max-height: min(150px, 26vh); }
+.question-image-error {
+  width: 100%; margin: 0; padding: var(--s2) 0;
+  color: var(--ink-3); font-size: var(--xs); line-height: 1.5; text-align: center;
+}
 .question-image-full {
   display: block; width: auto; height: auto; max-width: 100%; max-height: 80vh;
   margin: 0 auto; object-fit: contain;

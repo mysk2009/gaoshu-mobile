@@ -127,15 +127,37 @@ export async function mergeSeedQuestions(list, seedVersion) {
   const readTransaction = db.transaction('questions', 'readonly')
   const questionsStore = readTransaction.objectStore('questions')
   const keysRequest = questionsStore.getAllKeys()
+  const valuesRequest = questionsStore.getAll()
   const countRequest = questionsStore.count()
-  const [existingKeys, beforeCount] = await Promise.all([
+  const [existingKeys, existingQuestions, beforeCount] = await Promise.all([
     requestAsPromise(keysRequest),
+    requestAsPromise(valuesRequest),
     requestAsPromise(countRequest),
   ])
   await transactionAsPromise(readTransaction)
 
   const existingIds = new Set(existingKeys.map(String))
+  const existingById = new Map(
+    existingQuestions.map((question) => [String(question.id), question]),
+  )
   const missing = uniqueQuestions.filter((question) => !existingIds.has(String(question.id)))
+  const imageUpdates = uniqueQuestions.flatMap((question) => {
+    const existing = existingById.get(String(question.id))
+    if (!existing) return []
+    const nextImages = Array.isArray(question.images)
+      ? question.images.map(String).filter(Boolean)
+      : []
+    const currentImages = Array.isArray(existing.images)
+      ? existing.images.map(String).filter(Boolean)
+      : []
+    if (
+      nextImages.length === currentImages.length &&
+      nextImages.every((image, index) => image === currentImages[index])
+    ) {
+      return []
+    }
+    return [{ id: String(question.id), images: nextImages }]
+  })
   let preservedRemote = 0
   for (const id of existingIds) {
     if (remoteIds.has(id)) preservedRemote += 1
@@ -156,6 +178,20 @@ export async function mergeSeedQuestions(list, seedVersion) {
       // after the read transaction.
       writeQuestionsStore.add(question)
     }
+    for (const update of imageUpdates) {
+      const request = writeQuestionsStore.get(update.id)
+      request.onsuccess = () => {
+        const existing = request.result
+        if (!existing) return
+        // Only refresh the seed-managed image field. Keep local edits to the
+        // question body and all practice records intact.
+        writeQuestionsStore.put({
+          ...existing,
+          images: update.images,
+          has_image: update.images.length > 0,
+        })
+      }
+    }
     metaStore.put({ key: 'seeded', value: 1 })
     metaStore.put({ key: 'questionCount', value: afterCount })
     metaStore.put({ key: 'seedVersion', value: seedVersion })
@@ -169,6 +205,7 @@ export async function mergeSeedQuestions(list, seedVersion) {
       beforeCount,
       afterCount,
       added: missing.length,
+      imagesUpdated: imageUpdates.length,
       preservedRemote,
       localOnly: beforeCount - preservedRemote,
     }
