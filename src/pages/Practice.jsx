@@ -657,7 +657,7 @@ function Question({ id }) {
       className={`container-narrow practice-page practice-question-page${phase === "judged" ? " has-practice-actions" : ""}`}
     >
       <div className="practice-head">
-        <Link to={fromBank ? "/" : "/practice/start"} className="btn btn-sm btn-quiet">退出</Link>
+        <Link to={fromBank ? "/bank" : "/practice/start"} className="btn btn-sm btn-quiet">退出</Link>
         <div className="progress-track">
           <div className="progress-fill" style={{ width: `${((idx + 1) / total) * 100}%` }} />
         </div>
