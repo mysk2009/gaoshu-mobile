@@ -102,12 +102,29 @@
 }
 
 .leaderboard-self-rank {
-  display: block;
-  margin-top: 1px;
+  flex: none;
   color: var(--app-ink, var(--ink));
   font-size: 28px;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-self-identity {
+  display: flex;
+  min-width: 0;
+  margin-top: 1px;
+  align-items: baseline;
+  gap: 9px;
+}
+
+.leaderboard-self-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--app-ink, var(--ink));
+  font-size: 16px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .leaderboard-self-total {
@@ -221,11 +238,6 @@
   line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.leaderboard-student.is-guest {
-  font-size: 12px;
-  letter-spacing: -.02em;
 }
 
 .leaderboard-stat,
@@ -417,6 +429,14 @@
     font-size: 24px;
   }
 
+  .leaderboard-self-identity {
+    gap: 7px;
+  }
+
+  .leaderboard-self-name {
+    font-size: 15px;
+  }
+
   .leaderboard-self-total,
   .leaderboard-self-stats {
     font-size: 12px;
@@ -448,10 +468,6 @@
 
   .leaderboard-student {
     font-size: 13px;
-  }
-
-  .leaderboard-student.is-guest {
-    font-size: 11px;
   }
 
   .leaderboard-stat,

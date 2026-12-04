@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import * as api from "../lib/api";
-import { getStudentQbankSettings } from "../lib/store";
+import { getStudentQbankSettings, getSyncDeviceUuid } from "../lib/store";
 import "../styles/leaderboard.css";
 
 const ALGORITHM_COPY =
@@ -40,17 +40,9 @@ function rankText(value) {
   return number === null ? "—" : String(Math.max(1, Math.round(number)));
 }
 
-function maskStudentNo(value) {
-  const studentNo = String(value ?? "").trim();
-  if (!studentNo) return "—";
-  if (studentNo.startsWith("访客-")) return studentNo;
-  if (studentNo.length < 6) return studentNo;
-  return `${studentNo.slice(0, 3)}***${studentNo.slice(-2)}`;
-}
-
-function selfStudentText(value) {
-  const studentNo = String(value ?? "").trim();
-  return studentNo ? `我（${studentNo.slice(-4)}）` : "我";
+function displayNameText(value) {
+  const displayName = String(value ?? "");
+  return displayName || "—";
 }
 
 function scopeText(data, localClassCode) {
@@ -83,6 +75,7 @@ function RankBadge({ rank, rankClass }) {
 }
 
 function MyRankCard({ me, totalStudents, sticky }) {
+  const displayName = displayNameText(me.display_name);
   return (
     <article
       className={`leaderboard-self-card${sticky ? " is-sticky" : ""}`}
@@ -91,7 +84,10 @@ function MyRankCard({ me, totalStudents, sticky }) {
       <div className="leaderboard-self-main">
         <div>
           <span className="leaderboard-overline">我的名次</span>
-          <strong className="leaderboard-self-rank">第 {rankText(me.rank)} 名</strong>
+          <div className="leaderboard-self-identity">
+            <strong className="leaderboard-self-name" title={displayName}>{displayName}</strong>
+            <span className="leaderboard-self-rank">第 {rankText(me.rank)} 名</span>
+          </div>
         </div>
         <span className="leaderboard-self-total">
           共 {Number(totalStudents || 0).toLocaleString("zh-CN")} 人
@@ -128,14 +124,14 @@ function LeaderboardRows({ items }) {
     <div className="leaderboard-list-card">
       <div className="leaderboard-table-head" aria-hidden="true">
         <span>名次</span>
-        <span>学号</span>
+        <span>昵称</span>
         <span>做题数</span>
         <span>正确率</span>
         <span>平均用时</span>
         <span>得分</span>
       </div>
       <ol className="leaderboard-list">
-        {items.map((item) => {
+        {items.map((item, index) => {
           const rank = Number(item.rank);
           const rankClass = rank === 1
             ? "is-gold"
@@ -144,19 +140,18 @@ function LeaderboardRows({ items }) {
               : rank === 3
                 ? "is-bronze"
                 : "";
-          const self = Boolean(item.is_me);
+          const self = item.is_me === true;
+          const displayName = displayNameText(item.display_name);
           return (
             <li
               className={`leaderboard-row ${rankClass}${self ? " is-me" : ""}`}
-              key={`${rank}-${item.student_no || "unknown"}`}
+              key={`${rank}-${displayName}-${index}`}
               data-rank={rank || ""}
               data-me={self ? "true" : undefined}
             >
               <RankBadge rank={item.rank} rankClass={rankClass} />
-              <strong
-                className={`leaderboard-student${String(item.student_no || "").startsWith("访客-") ? " is-guest" : ""}`}
-              >
-                {self ? selfStudentText(item.student_no) : maskStudentNo(item.student_no)}
+              <strong className="leaderboard-student" title={displayName}>
+                {displayName}
               </strong>
               <span className="leaderboard-stat num">{doneText(item.done_count)}</span>
               <span className="leaderboard-stat num">{accuracyText(item.accuracy)}</span>
@@ -172,6 +167,13 @@ function LeaderboardRows({ items }) {
 
 export default function Leaderboard() {
   const [settings] = useState(() => getStudentQbankSettings());
+  const [deviceUuid] = useState(() => {
+    try {
+      return getSyncDeviceUuid();
+    } catch (error) {
+      return "";
+    }
+  });
   const [requestKey, setRequestKey] = useState(0);
   const [view, setView] = useState({
     status: "loading",
@@ -181,11 +183,11 @@ export default function Leaderboard() {
   useEffect(() => {
     let alive = true;
     setView({ status: "loading", data: null });
-    api.leaderboard(settings.classCode, settings.studentNo)
+    api.leaderboard(settings.classCode, deviceUuid)
       .then((data) => {
         if (!alive) return;
         const items = Array.isArray(data?.items) ? data.items : [];
-        if (!data?.snapshot_date || items.length === 0) {
+        if (items.length === 0) {
           setView({ status: "empty", data });
           return;
         }
@@ -196,15 +198,15 @@ export default function Leaderboard() {
         setView({ status: "error", data: null });
       });
     return () => { alive = false; };
-  }, [settings.classCode, settings.studentNo, requestKey]);
+  }, [settings.classCode, deviceUuid, requestKey]);
 
   const data = view.status === "ready" || view.status === "empty" ? view.data : null;
   const items = Array.isArray(data?.items) ? data.items : [];
   const me = data?.me || null;
   const totalStudents = Number(data?.total_students || 0);
-  const meInItems = items.some((item) => item.is_me);
+  const meInItems = items.some((item) => item.is_me === true);
   const stickyMine = Boolean(me && (Number(me.rank) > 20 || !meInItems));
-  const showMyRank = Boolean(settings.studentNo && me);
+  const showMyRank = Boolean(me);
   const currentScopeText = view.status === "loading"
     ? "正在确认榜单范围…"
     : scopeText(data, settings.classCode);

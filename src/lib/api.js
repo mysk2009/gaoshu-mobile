@@ -213,13 +213,13 @@ export const exportPdf = (payload) => request("/api/export/pdf", { method: "POST
 // 排行榜直接读取云端每日快照。Render 冷启动可能需要 30–60 秒，
 // 因此沿用现有云端地址配置，并给请求留足 60 秒。
 export const LEADERBOARD_TIMEOUT_MS = 60000;
-export async function leaderboard(classCode, studentNo) {
+export async function leaderboard(classCode, deviceUuid) {
   const normalizedClassCode = String(classCode ?? "").trim().toUpperCase();
 
   const query = new URLSearchParams({ limit: "20" });
   if (normalizedClassCode) query.set("class_code", normalizedClassCode);
-  const normalizedStudentNo = String(studentNo ?? "").trim();
-  if (normalizedStudentNo) query.set("student_no", normalizedStudentNo);
+  const normalizedDeviceUuid = String(deviceUuid ?? "").trim();
+  if (normalizedDeviceUuid) query.set("device_uuid", normalizedDeviceUuid);
 
   const controller = typeof AbortController === "function" ? new AbortController() : null;
   const timer = controller
