@@ -226,10 +226,10 @@
 
   .practice-bottom-actions {
     position: fixed;
-    z-index: 65;
-    right: 10px;
+    z-index: 75;
+    right: var(--r10-page-gutter);
     bottom: calc(var(--dock-space) + var(--dock-clearance));
-    left: 10px;
+    left: var(--r10-page-gutter);
     margin: 0 auto;
     padding: 8px 10px;
     border: 1px solid rgba(36, 74, 77, .14);

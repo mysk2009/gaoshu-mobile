@@ -6,6 +6,13 @@
  * compositor work or full-page snapshots.
  */
 
+:root {
+  --dock-height: 60px;
+  --dock-space:
+    calc(var(--dock-height) + env(safe-area-inset-bottom, 0px));
+  --dock-clearance: 9px;
+}
+
 :root body #root *,
 :root body #root *::before,
 :root body #root *::after,
