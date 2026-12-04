@@ -210,6 +210,50 @@ export const submitDiagnostic = (userId, answers) =>
   post("/api/diagnostic/submit", { user_id: userId, answers });
 export const exportPdf = (payload) => request("/api/export/pdf", { method: "POST", body: payload, blob: true });
 
+// 排行榜直接读取云端每日快照。Render 冷启动可能需要 30–60 秒，
+// 因此沿用现有云端地址配置，并给请求留足 60 秒。
+export const LEADERBOARD_TIMEOUT_MS = 60000;
+export async function leaderboard(classCode, studentNo) {
+  const normalizedClassCode = String(classCode ?? "").trim().toUpperCase();
+
+  const query = new URLSearchParams({ limit: "20" });
+  if (normalizedClassCode) query.set("class_code", normalizedClassCode);
+  const normalizedStudentNo = String(studentNo ?? "").trim();
+  if (normalizedStudentNo) query.set("student_no", normalizedStudentNo);
+
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller
+    ? window.setTimeout(() => controller.abort(), LEADERBOARD_TIMEOUT_MS)
+    : null;
+  try {
+    const response = await fetch(
+      `${teacherCloudAddress()}/api/leaderboard?${query.toString()}`,
+      {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal: controller?.signal,
+      },
+    );
+    const data = await syncJson(response);
+    if (!response.ok) {
+      const err = new Error(apiError(data, response.status));
+      err.status = response.status;
+      throw err;
+    }
+    return data;
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      const err = new Error("排行榜请求超时");
+      err.code = "cloud_timeout";
+      throw err;
+    }
+    throw error;
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
+  }
+}
+
 // ------------------------------------------------------------------ AI
 const aiHeaders = (key, base, model) => {
   const h = {};

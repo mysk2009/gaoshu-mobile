@@ -26,6 +26,12 @@ const STUDENT_ACTIONS = [
     desc: "按章节、难度和题型快速筛选",
   },
   {
+    to: "/leaderboard",
+    icon: "trophy",
+    title: "排行榜",
+    desc: "看看每日加权分排名和你的位置",
+  },
+  {
     to: "/me",
     icon: "profile",
     title: "查看学习档案",
@@ -108,6 +114,7 @@ function QuickIcon({ name }) {
     bank: <><path d="M4 5.5h6.5a2 2 0 0 1 2 2v11a2.5 2.5 0 0 0-2.5-2.5H4z" /><path d="M20 5.5h-4.5a2 2 0 0 0-2 2v11a2.5 2.5 0 0 1 2.5-2.5H20z" /></>,
     profile: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c.5-4 3-6 7-6s6.5 2 7 6" /></>,
     repeat: <><path d="M19 8V5l-3 2H9a5 5 0 0 0-5 5" /><path d="m5 16 3-2h7a5 5 0 0 0 5-5" /><path d="m16 3 3 2-3 2M8 19l-3-2 3-2" /></>,
+    trophy: <><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4" /><path d="M12 13v4M8.5 20h7M9.5 17h5" /></>,
     publish: <><path d="M4 12 20 5l-4 15-4-6z" /><path d="m12 14 8-9" /></>,
     chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
     users: <><circle cx="9" cy="8" r="3" /><path d="M3 20c.4-4 2.4-6 6-6s5.6 2 6 6M16 5.5a3 3 0 0 1 0 5.8M17 14c2.5.4 3.7 2.4 4 6" /></>,

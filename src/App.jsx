@@ -7,6 +7,7 @@ import Workbench from "./pages/Workbench";
 import Practice from "./pages/Practice";
 import Diagnostic from "./pages/Diagnostic";
 import Profile from "./pages/Profile";
+import Leaderboard from "./pages/Leaderboard";
 import StudyBooks from "./pages/StudyBooks";
 import Settings from "./pages/Settings";
 import Login from "./pages/Login";
@@ -804,6 +805,7 @@ export default function App() {
             <Route path="/practice/:id" element={<Practice />} />
             <Route path="/diagnostic" element={<Diagnostic />} />
             <Route path="/me" element={<Profile />} />
+            <Route path="/leaderboard" element={<Leaderboard />} />
             <Route path="/books/:kind" element={<StudyBooks />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/login" element={<Login />} />

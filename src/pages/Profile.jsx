@@ -326,6 +326,26 @@ export default function Profile() {
         </button>
       </div>
 
+      <button
+        type="button"
+        className="profile-leaderboard-entry"
+        onClick={() => nav("/leaderboard")}
+      >
+        <span aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+            strokeLinecap="round" strokeLinejoin="round">
+            <path d="M8 4h8v5a4 4 0 0 1-8 0z" />
+            <path d="M8 6H4v2a4 4 0 0 0 4 4M16 6h4v2a4 4 0 0 1-4 4" />
+            <path d="M12 13v4M8.5 20h7M9.5 17h5" />
+          </svg>
+        </span>
+        <span>
+          <strong>排行榜</strong>
+          <small>查看每日加权分排名和我的位置</small>
+        </span>
+        <span aria-hidden="true">›</span>
+      </button>
+
       <div className="rule" style={{ margin: "32px 0" }} />
 
       <div className="stat-row">
