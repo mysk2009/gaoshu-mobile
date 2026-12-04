@@ -15,6 +15,7 @@ import "./styles/round12.css";
 import "./styles/visual-upgrade.css";
 import "./styles/visual-2026.css";
 import "./styles/motion-trim.css";
+import "./styles/scratchpad.css";
 import "./styles/print.css";
 import App from "./App";
 

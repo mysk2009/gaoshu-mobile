@@ -18,6 +18,7 @@ import AuthExpiredNotice from "../components/AuthExpiredNotice";
 import QuestionImages from "../components/QuestionImages";
 import FavoriteButton from "../components/FavoriteButton";
 import Modal from "../components/Modal";
+import Scratchpad from "../components/Scratchpad";
 import AutoDismissStatus from "../components/AutoDismissStatus";
 import { formatSource } from "../lib/source";
 import {
@@ -949,6 +950,7 @@ function Question({ id }) {
           </div>
         </Modal>
       )}
+      <Scratchpad questionId={q.id} />
     </div>
   );
 }

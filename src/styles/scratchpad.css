@@ -1,0 +1,220 @@
+.scratchpad-fab {
+  position: fixed;
+  z-index: 65;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: calc(var(--dock-space, 60px) + 100px);
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid rgba(33, 91, 111, .2);
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background:
+    radial-gradient(circle at 34% 24%, rgba(255, 255, 255, .3), transparent 38%),
+    linear-gradient(145deg, #168c92, #286d9a);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, .28) inset,
+    0 12px 26px -12px rgba(19, 87, 109, .72);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.scratchpad-fab svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scratchpad-fab:active {
+  transform: scale(.94);
+}
+
+.scratchpad-layer {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: none;
+  background-color: rgba(255, 255, 255, .06);
+  background-image:
+    linear-gradient(rgba(45, 104, 125, .055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 104, 125, .055) 1px, transparent 1px);
+  background-size: 32px 32px;
+  opacity: 1;
+  touch-action: auto;
+  overscroll-behavior: contain;
+}
+
+.scratchpad-layer.is-open {
+  display: block;
+}
+
+.scratchpad-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: transparent;
+  touch-action: none;
+}
+
+.scratchpad-toolbar {
+  position: absolute;
+  top: calc(var(--gs-fixed-header-height, 0px) + 10px);
+  left: 50%;
+  display: flex;
+  width: min(calc(100% - 20px), 780px);
+  height: 48px;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border: 1px solid rgba(50, 111, 129, .2);
+  border-radius: 15px;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  color: #253d45;
+  background: rgba(249, 253, 254, .76);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, .85) inset,
+    0 12px 28px -20px rgba(22, 72, 91, .52);
+  transform: translateX(-50%);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
+  backdrop-filter: blur(16px) saturate(155%);
+  scrollbar-width: none;
+  touch-action: pan-x;
+}
+
+.scratchpad-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+.scratchpad-tool,
+.scratchpad-color,
+.scratchpad-width {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #36535c;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.scratchpad-tool svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.scratchpad-tool.is-close {
+  color: #fff;
+  background: #173f48;
+}
+
+.scratchpad-tool.is-close span {
+  font-size: 20px;
+  font-weight: 400;
+  line-height: .8;
+}
+
+.scratchpad-tool.is-danger {
+  color: #9c4f36;
+}
+
+.scratchpad-tool.is-selected,
+.scratchpad-color.is-selected,
+.scratchpad-width.is-selected {
+  border-color: rgba(23, 105, 210, .28);
+  color: #0f6985;
+  background: rgba(23, 105, 210, .1);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .6) inset;
+}
+
+.scratchpad-divider {
+  width: 1px;
+  height: 22px;
+  flex: none;
+  margin: 0 2px;
+  background: rgba(53, 94, 107, .18);
+}
+
+.scratchpad-options {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+.scratchpad-color {
+  width: 34px;
+  padding: 0;
+}
+
+.scratchpad-color i {
+  width: 17px;
+  height: 17px;
+  border: 2px solid rgba(255, 255, 255, .88);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(29, 58, 67, .24);
+}
+
+.scratchpad-width {
+  width: 32px;
+  padding: 0 5px;
+  font-size: 11px;
+}
+
+.scratchpad-status {
+  position: absolute;
+  top: calc(var(--gs-fixed-header-height, 0px) + 64px);
+  left: 50%;
+  max-width: calc(100% - 28px);
+  padding: 6px 11px;
+  border-radius: 999px;
+  color: #7d402d;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  background: rgba(255, 248, 243, .9);
+  box-shadow: 0 6px 20px -14px rgba(72, 38, 25, .5);
+  transform: translateX(-50%);
+}
+
+@media (max-width: 430px) {
+  .scratchpad-toolbar {
+    left: 10px;
+    width: calc(100% - 20px);
+    transform: none;
+  }
+
+  .scratchpad-tool {
+    padding: 0 8px;
+  }
+}
+
+@media (min-width: 821px) {
+  .scratchpad-fab {
+    right: max(24px, calc((100vw - 820px) / 2 - 64px));
+  }
+}
