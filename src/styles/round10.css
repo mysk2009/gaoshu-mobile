@@ -368,14 +368,6 @@
   white-space: nowrap;
 }
 
-.bank-check-update.is-busy .bank-check-update-icon {
-  animation: bank-check-update-spin 800ms linear infinite;
-}
-
-@keyframes bank-check-update-spin {
-  to { transform: rotate(360deg); }
-}
-
 .bank-page .hero-band .label {
   color: #52718A;
   letter-spacing: .12em;

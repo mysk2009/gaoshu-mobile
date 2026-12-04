@@ -30,18 +30,6 @@
   background-repeat: no-repeat;
 }
 
-@keyframes pDrift {
-  0%   { transform: translate3d(-3%, -2%, 0) scale(1); }
-  50%  { transform: translate3d(3%, 2%, 0) scale(1.10); }
-  100% { transform: translate3d(-3%, -2%, 0) scale(1); }
-}
-
-@keyframes pDrift2 {
-  0%   { transform: translate3d(2%, 3%, 0) scale(1.06); }
-  50%  { transform: translate3d(-3%, -2%, 0) scale(.98); }
-  100% { transform: translate3d(2%, 3%, 0) scale(1.06); }
-}
-
 /* 两层彩色光雾，各自缓慢漂移，压在最底下 */
 .shell::after {
   content: "";
@@ -53,7 +41,6 @@
     radial-gradient(680px 480px at 28% 32%, rgba(99, 102, 241, .16), transparent 62%),
     radial-gradient(600px 440px at 74% 66%, rgba(56, 189, 248, .15), transparent 64%);
   filter: blur(46px);
-  animation: pDrift 30s ease-in-out infinite;
 }
 
 .shell::before {
@@ -66,7 +53,6 @@
     radial-gradient(620px 420px at 62% 22%, rgba(168, 85, 247, .13), transparent 64%),
     radial-gradient(560px 400px at 20% 78%, rgba(52, 211, 153, .10), transparent 66%);
   filter: blur(52px);
-  animation: pDrift2 38s ease-in-out infinite;
 }
 
 /* 光标跟随的柔光：JS 只需更新 --mx / --my 两个变量 */
@@ -154,7 +140,6 @@
   backdrop-filter: blur(16px) saturate(170%);
   -webkit-backdrop-filter: blur(16px) saturate(170%);
   transform-style: preserve-3d;
-  will-change: transform;
   transition:
     transform .22s cubic-bezier(.22, .61, .36, 1),
     box-shadow .28s ease,
@@ -473,16 +458,6 @@ table tbody tr {
 
 table tbody tr:hover {
   background: rgba(99, 102, 241, .045);
-}
-
-/* ---------- 加载态：骨架屏呼吸 ---------- */
-@keyframes pSkeleton {
-  0%, 100% { opacity: .45; }
-  50%      { opacity: .85; }
-}
-
-.skeleton, .loading, .dim-loading {
-  animation: pSkeleton 1.4s ease-in-out infinite;
 }
 
 /* ---------- 进度条：填充有动画 ---------- */
@@ -817,51 +792,8 @@ table tbody tr:hover {
 }
 
 /* ==========================================================================
-   第四部分：真·页面转场（View Transitions）+ 背景网格视差 + 更丰富的入场
+   第四部分：背景网格视差 + 更丰富的入场
    ========================================================================== */
-
-/* ---------- 1. View Transitions：新旧页面交叉过渡 ---------- */
-@keyframes vtOut {
-  to {
-    opacity: 0;
-    transform: scale(.986) translateY(-6px);
-    filter: blur(3px);
-  }
-}
-
-@keyframes vtIn {
-  from {
-    opacity: 0;
-    transform: scale(1.012) translateY(10px);
-    filter: blur(3px);
-  }
-}
-
-/* 整体页面：旧页往上淡出、新页从下淡入，中间带一点模糊，像真的换了一屏 */
-::view-transition-old(root) {
-  animation: vtOut .30s cubic-bezier(.4, 0, .2, 1) both;
-}
-
-::view-transition-new(root) {
-  animation: vtIn .38s cubic-bezier(.22, .61, .36, 1) both;
-}
-
-/* 顶栏不参与转场，切换时保持不动，避免整条在跳 */
-::view-transition-old(.masthead),
-::view-transition-new(.masthead) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-/* 支持时把原来的 CSS 入场动画让位，避免两套动画打架 */
-@supports (view-transition-name: none) {
-  .page > .container,
-  .page > .container-narrow,
-  .page > .bleed-inner,
-  .page > .page-sheet {
-    animation: none;
-  }
-}
 
 /* ---------- 2. 背景网格层：细格 + 中心径向遮罩 + 光标视差 ---------- */
 .p-bg-grid {
@@ -878,15 +810,9 @@ table tbody tr:hover {
     calc(var(--myn, 0.5) * -18px);
   -webkit-mask-image: radial-gradient(ellipse 92% 72% at 50% 26%, #000 26%, transparent 76%);
   mask-image: radial-gradient(ellipse 92% 72% at 50% 26%, #000 26%, transparent 76%);
-  transition: background-position .28s cubic-bezier(.22, .61, .36, 1);
 }
 
 /* ---------- 3. hero：一层很慢的锥形流光，让大色块不再是死渐变 ---------- */
-@keyframes pConic {
-  0%   { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
 .wb-hero::before {
   content: "";
   position: absolute;
@@ -906,7 +832,6 @@ table tbody tr:hover {
     rgba(99, 102, 241, .00)
   );
   filter: blur(38px);
-  animation: pConic 44s linear infinite;
   opacity: .85;
 }
 
@@ -985,7 +910,6 @@ table tbody tr:hover {
   .p-bg-grid { display: none; }
   .wb-hero::before,
   .wb-tile, .settings-hub-card, .settings-quick-link { animation: none !important; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .01s; }
 }
 
 /* ==========================================================================
@@ -1051,11 +975,6 @@ table tbody tr:hover {
    注意只能挂在装饰层上——挂在 .shell 上会让里面的 fixed 层改按 .shell 定位，整页会塌。 */
 
 /* 第三层：一个缓慢自转的大锥形光带，压在光雾下面 */
-@keyframes pSpinSlow {
-  from { transform: rotate(0deg); }
-  to   { transform: rotate(360deg); }
-}
-
 .p-aurora-spin {
   position: fixed;
   top: 50%;
@@ -1077,23 +996,10 @@ table tbody tr:hover {
     rgba(99, 102, 241, .00) 100%
   );
   filter: blur(70px);
-  animation: pSpinSlow 96s linear infinite, pHueBreathe 52s ease-in-out infinite;
   opacity: .9;
 }
 
-@keyframes pHueBreathe {
-  0%, 100% { filter: blur(70px) hue-rotate(0deg) saturate(1); }
-  50%      { filter: blur(70px) hue-rotate(26deg) saturate(1.15); }
-}
-
 /* 漂浮的细小光点，像空气里的浮尘，给背景一点粒度 */
-@keyframes pMote {
-  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
-  12%  { opacity: .55; }
-  88%  { opacity: .45; }
-  100% { transform: translate3d(24px, -60px, 0); opacity: 0; }
-}
-
 .p-motes {
   position: fixed;
   inset: 0;
@@ -1107,7 +1013,6 @@ table tbody tr:hover {
     radial-gradient(2px 2px at 78% 30%, rgba(52, 211, 153, .45), transparent 60%),
     radial-gradient(2px 2px at 88% 60%, rgba(56, 189, 248, .45), transparent 60%);
   background-size: 100% 100%;
-  animation: pMote 18s ease-in-out infinite alternate;
 }
 
 /* ---------- 卡片表面：光斑跟着光标走 ---------- */
@@ -1155,7 +1060,6 @@ table tbody tr:hover {
   opacity: 0;
   transform: translateY(18px);
   transition: opacity .52s cubic-bezier(.22, .61, .36, 1), transform .52s cubic-bezier(.22, .61, .36, 1);
-  will-change: opacity, transform;
 }
 
 .p-reveal.p-in {
@@ -1165,18 +1069,8 @@ table tbody tr:hover {
 
 /* ---------- 2. 每个图标有自己的小动作，不是全都一个样 ---------- */
 @keyframes pIcoSpin  { to { transform: rotate(360deg); } }
-@keyframes pIcoBob   { 50% { transform: translateY(-4px); } }
-@keyframes pIcoWiggle{ 25% { transform: rotate(-8deg); } 75% { transform: rotate(8deg); } }
-@keyframes pIcoPulse { 50% { transform: scale(1.14); } }
-@keyframes pIcoTilt  { 50% { transform: rotate(10deg) scale(1.05); } }
-@keyframes pIcoSquish{ 40% { transform: scale(1.16, .88); } 70% { transform: scale(.94, 1.06); } }
 
 /* 首页 4 类入口各给一种 */
-.wb-tile:nth-child(1):hover .wb-tile-icon { animation: pIcoBob .7s ease-in-out infinite; }
-.wb-tile:nth-child(2):hover .wb-tile-icon { animation: pIcoTilt .8s ease-in-out infinite; }
-.wb-tile:nth-child(3):hover .wb-tile-icon { animation: pIcoPulse .9s ease-in-out infinite; }
-.wb-tile:nth-child(4):hover .wb-tile-icon { animation: pIcoWiggle .7s ease-in-out infinite; }
-.wb-tile:nth-child(5):hover .wb-tile-icon { animation: pIcoSquish .8s ease-in-out infinite; }
 
 /* 设置卡片：图标慢慢转一圈 */
 .settings-hub-card:hover .tile-icon,
@@ -1224,18 +1118,12 @@ table tbody tr:hover {
 }
 
 /* ---------- 6. 加载中的三点跳动（给 .loading 加，不影响文字语义） ---------- */
-@keyframes pDots {
-  0%, 80%, 100% { opacity: .28; }
-  40%           { opacity: 1; }
-}
-
 .loading::after,
 .dim-loading::after {
   content: "· · ·";
   display: inline-block;
   margin-left: 6px;
   letter-spacing: 2px;
-  animation: pDots 1.25s ease-in-out infinite;
 }
 
 /* ---------- 7. 题目卡片 hover：左侧滑出一道细色条 ---------- */

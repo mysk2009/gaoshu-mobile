@@ -55,10 +55,7 @@ const AI_STYLES = `
 .ai-typing { display: inline-flex; align-items: center; gap: 5px; height: 22px; min-width: 52px; }
 .ai-typing i {
   width: 5px; height: 5px; border-radius: 50%; background: var(--ink-3);
-  animation: ai-pulse 220ms ease-in-out infinite alternate;
 }
-.ai-typing i:nth-child(2) { animation-delay: 70ms; }
-.ai-typing i:nth-child(3) { animation-delay: 140ms; }
 .ai-variant-list {
   display: flex; flex-direction: column; gap: 10px;
   max-height: min(65vh, 680px); overflow-y: auto; overscroll-behavior: contain;
@@ -81,7 +78,6 @@ const AI_STYLES = `
   margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line-2);
 }
 @keyframes ai-enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@keyframes ai-pulse { from { opacity: .28; } to { opacity: 1; } }
 @media (max-width: 640px) {
   .ai-bubble { padding: 10px 12px; }
   .ai-variant-card { padding: 10px 12px; }

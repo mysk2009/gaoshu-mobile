@@ -1431,21 +1431,6 @@
     animation: round3PageIn 160ms ease-out both !important;
   }
 
-  ::view-transition-old(root) {
-    animation: round3FadeOut 110ms ease both !important;
-  }
-
-  ::view-transition-new(root) {
-    animation: round3FadeIn 160ms ease both !important;
-  }
-
-  @keyframes round3FadeOut {
-    to { opacity: 0; }
-  }
-
-  @keyframes round3FadeIn {
-    from { opacity: 0; }
-  }
 }
 
 @media (max-width: 520px) {
@@ -1472,9 +1457,7 @@
   .page > .container,
   .page > .container-narrow,
   .page > .bleed-inner,
-  .page > .page-sheet,
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
+  .page > .page-sheet {
     animation: none !important;
   }
 

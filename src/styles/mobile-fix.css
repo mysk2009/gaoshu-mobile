@@ -157,7 +157,6 @@
   .page > .page-sheet {
     animation: mobilePageIn .18s ease-out both !important;
     transition: none !important;
-    will-change: auto !important;
   }
 
   .wb-hero {
@@ -182,7 +181,6 @@
     transition: none !important;
     opacity: 1 !important;
     transform: none !important;
-    will-change: auto !important;
   }
 
   @keyframes mobilePageIn {
@@ -198,22 +196,6 @@
   @keyframes mobileFadeIn {
     from { opacity: .01; }
     to { opacity: 1; }
-  }
-
-  @keyframes mobileVtOut {
-    to { opacity: 0; }
-  }
-
-  @keyframes mobileVtIn {
-    from { opacity: 0; }
-  }
-
-  ::view-transition-old(root) {
-    animation: mobileVtOut .11s ease both !important;
-  }
-
-  ::view-transition-new(root) {
-    animation: mobileVtIn .16s ease both !important;
   }
 
   .masthead,
@@ -548,9 +530,7 @@
   .page > .page-sheet,
   .wb-hero,
   .wb-tile,
-  .wb-pill,
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
+  .wb-pill {
     animation: none !important;
   }
 

@@ -181,13 +181,6 @@
   border: 3px solid #d7d1c1;
   border-top-color: #173f35;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .chapters {

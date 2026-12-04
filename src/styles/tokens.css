@@ -1481,7 +1481,6 @@ body { background: var(--bg); color: var(--ink); }
   border-radius: 6px;
   background: linear-gradient(90deg, #EEF2F7 25%, #F7FAFD 37%, #EEF2F7 63%);
   background-size: 400% 100%;
-  animation: shimmer 1.2s infinite linear;
 }
 .skeleton-index { width: 28px; height: 28px; border-radius: 8px; }
 .skeleton-short { width: 66px; }
@@ -1490,7 +1489,6 @@ body { background: var(--bg); color: var(--ink); }
 .skeleton-line.wide { width: 96%; }
 .skeleton-line.short { width: 64%; }
 .skeleton-foot { width: 38%; height: 24px; margin-top: 18px; }
-@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 .empty-result {
   display: flex;
@@ -5627,10 +5625,6 @@ body:has(.admin-import-page) .page {
   border: 2px solid var(--line-2);
   border-top-color: var(--accent);
   border-radius: 50%;
-  animation: import-ai-spin .75s linear infinite;
-}
-@keyframes import-ai-spin {
-  to { transform: rotate(360deg); }
 }
 .import-ai-card-progress {
   margin-top: 9px;
@@ -6656,11 +6650,6 @@ header,
   to   { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes floaty {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-7px); }
-}
-
 .page > .container,
 .page > .bleed-inner,
 .page > .page-sheet {
@@ -6668,8 +6657,6 @@ header,
 }
 
 .wb-hero { animation: riseIn .38s cubic-bezier(.22, .61, .36, 1) both; }
-.wb-hero-figure { animation: floaty 7s ease-in-out infinite; }
-
 .wb-tile,
 .wb-pill {
   animation: riseIn .36s cubic-bezier(.22, .61, .36, 1) both;
@@ -6774,16 +6761,9 @@ header,
 .wb-tile:active { transform: translateY(-1px) scale(.995); }
 
 /* hero 背景缓慢流光 */
-@keyframes sheen {
-  0%   { background-position: 0% 50%; }
-  50%  { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-
 .wb-hero {
   background-size: 220% 220%;
-  animation: riseIn .38s cubic-bezier(.22, .61, .36, 1) both,
-             sheen 16s ease-in-out infinite;
+  animation: riseIn .38s cubic-bezier(.22, .61, .36, 1) both;
 }
 
 /* 「更多」菜单项逐个淡入 */

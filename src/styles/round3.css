@@ -701,21 +701,6 @@
     animation: none !important;
   }
 
-  ::view-transition-old(root) {
-    animation: round3-vt-out 150ms ease both !important;
-  }
-
-  ::view-transition-new(root) {
-    animation: round3-vt-in 180ms ease both !important;
-  }
-}
-
-@keyframes round3-vt-out {
-  to { opacity: 0; }
-}
-
-@keyframes round3-vt-in {
-  from { opacity: 0; }
 }
 
 @keyframes round3-rise {
