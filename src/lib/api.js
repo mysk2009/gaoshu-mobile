@@ -460,14 +460,24 @@ function syncEndpoint(address, path) {
 }
 
 async function syncFetch(address, path, options = {}, timeout = 7000) {
-  void address;
-  void path;
-  void options;
-  void timeout;
-  return new Response(JSON.stringify({ ok: true, app: "gaoshu", local: true }), {
-    status: 200,
-    headers: { "Content-Type": "application/json" },
-  });
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller
+    ? window.setTimeout(() => controller.abort(), timeout)
+    : null;
+  try {
+    return await fetch(syncEndpoint(address, path), {
+      ...options,
+      signal: controller?.signal,
+      credentials: "omit",
+    });
+  } catch (e) {
+    if (e?.name === "AbortError") {
+      throw new Error("连接超时，请检查老师地址和网络连接");
+    }
+    throw new Error("拒绝连接，请确认老师端服务已启动");
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
+  }
 }
 
 async function syncJson(response) {
@@ -480,18 +490,47 @@ async function syncJson(response) {
 }
 
 export async function syncPing(address) {
-  void address;
-  return { ok: true, app: "gaoshu", local: true };
+  let pingData = null;
+  try {
+    const response = await syncFetch(address, "/api/sync/ping", { method: "GET" });
+    pingData = await syncJson(response);
+    if (response.ok && pingData?.ok === true && pingData?.app === "gaoshu") {
+      return pingData;
+    }
+  } catch (e) {
+    // 云端没有本地同步探针时继续尝试健康检查。
+  }
+
+  try {
+    const response = await syncFetch(address, "/api/health", { method: "GET" });
+    const data = await syncJson(response);
+    if (data?.db === "down") {
+      throw new Error("云端还没连上，稍等一会儿再试（刚启动要等 30 秒左右）");
+    }
+    if (response.ok && data?.ok === true) return data;
+  } catch (e) {
+    if (e?.message === "云端还没连上，稍等一会儿再试（刚启动要等 30 秒左右）") {
+      throw e;
+    }
+  }
+  throw new Error("这个地址打不开，请核对老师给的网址");
 }
 
 export async function syncReceive(address, payload, secret) {
-  void address;
-  void secret;
-  return {
-    ok: true,
-    accepted: Array.isArray(payload?.attempts) ? payload.attempts.length : 0,
-    local: true,
-  };
+  const headers = { ...JSON_HEADERS };
+  if (secret) headers["X-Class-Secret"] = secret;
+  const response = await syncFetch(address, "/api/sync/receive", {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  }, 30000);
+  const data = await syncJson(response);
+  if (!response.ok) {
+    const err = new Error(apiError(data, response.status));
+    err.status = response.status;
+    throw err;
+  }
+  return data;
 }
 
 // ------------------------------------------------------------------ 运营
@@ -910,44 +949,70 @@ function qbankReportKind(note) {
 
 export async function submitQbankRecords({
   userId, address, classCode, secret, deviceUuid, nickname, studentNo, realName,
-  lastSubmitAttemptId = 0, token, onSubmitted,
+  personal = false, lastSubmitAttemptId = 0, token, onSubmitted,
 }) {
-  void address;
-  void classCode;
-  void secret;
-  void deviceUuid;
-  void nickname;
-  void studentNo;
-  void realName;
-  void token;
-  if (!userId) throw new Error("先登录再提交");
+  if (!userId || !address) {
+    throw new Error("先配好同步地址再提交");
+  }
+  if (!personal && (!classCode || !secret)) {
+    throw new Error("先配好班级再提交");
+  }
   const [attemptResult, reportResult] = await Promise.all([
     qbankUploadAttempts(),
     qbankMyReports(userId),
   ]);
   const attempts = Array.isArray(attemptResult?.items) ? attemptResult.items : [];
-  const reports = Array.isArray(reportResult?.items) ? reportResult.items : [];
+  const reports = (Array.isArray(reportResult?.items) ? reportResult.items : [])
+    .map((item) => ({
+      qid: String(item?.qid || ""),
+      kind: qbankReportKind(item?.note),
+      note: String(item?.note || ""),
+      created_at: String(item?.created_at || ""),
+    }))
+    .filter((item) => item.qid);
   const submittedCount = countQbankPendingAttempts(attempts, lastSubmitAttemptId);
   const maxAttemptId = maxQbankAttemptId(attempts);
+  const chunks = [];
+  for (let index = 0; index < attempts.length; index += QBANK_SYNC_BATCH_SIZE) {
+    chunks.push(attempts.slice(index, index + QBANK_SYNC_BATCH_SIZE));
+  }
+  if (chunks.length === 0) chunks.push([]);
+
+  for (let index = 0; index < chunks.length; index += 1) {
+    await syncReceive(address, {
+      class_code: personal ? "" : classCode,
+      device_uuid: deviceUuid,
+      nickname,
+      app_version: "1.10",
+      student_no: studentNo,
+      real_name: realName,
+      attempts: chunks[index],
+      ...(index === 0 ? { reports } : {}),
+    }, personal ? "" : secret);
+  }
+
   await onSubmitted?.({
     maxAttemptId,
     submittedCount,
     attemptCount: attempts.length,
     reportCount: reports.length,
   });
+  const update = personal
+    ? null
+    : await applyQbankUpdates({
+        address,
+        classCode,
+        secret,
+        userId,
+        token,
+        onUpdated: null,
+      });
   return {
     ok: true,
     submittedCount,
     maxAttemptId,
     attemptCount: attempts.length,
     reportCount: reports.length,
-    update: {
-      ok: true,
-      updated: 0,
-      classUpdated: 0,
-      globalUpdated: 0,
-      updatedAt: "",
-      local: true,
-    },
+    update,
   };
 }

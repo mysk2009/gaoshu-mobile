@@ -32,6 +32,7 @@ import {
   getSyncSettings, setSyncSettings, getCloudBoardCreds, setCloudBoardCreds,
   getViewRole, setViewRole as setStoredViewRole,
 } from "./lib/store";
+import { submitToTeacher } from "./lib/qbankSubmit";
 import { useQbankAutoRefresh } from "./lib/useQbankAutoRefresh";
 import { bindGlobal, isOn, setOn as setSoundOn } from "./lib/sound";
 import {
@@ -417,6 +418,26 @@ export default function App() {
   const [adminInput, setAdminInput] = useState("");
   const nav = useNavigate();
   const loc = useLocation();
+
+  useEffect(() => {
+    const KEY = "gaoshu.autoUploadDate";
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      if (localStorage.getItem(KEY) === today) return undefined;
+    } catch (e) {
+      /* 隐私模式下无法读取日期，仍按本次打开尝试一次 */
+    }
+    const timer = window.setTimeout(async () => {
+      if (!user) return;
+      try {
+        const res = await submitToTeacher({ user });
+        if (res?.ok) localStorage.setItem(KEY, today);
+      } catch (e) {
+        /* 启动自动上传静默失败，不打扰界面 */
+      }
+    }, 9000);
+    return () => window.clearTimeout(timer);
+  }, [user]);
 
   useLayoutEffect(() => {
     const header = document.querySelector(".masthead");

@@ -8,6 +8,16 @@ import {
   setQbankLastUpdateAt,
 } from "./store";
 
+const AUTO_UPLOAD_DATE_KEY = "gaoshu.autoUploadDate";
+
+function markAutoUploadedToday() {
+  try {
+    localStorage.setItem(AUTO_UPLOAD_DATE_KEY, new Date().toISOString().slice(0, 10));
+  } catch (e) {
+    /* 隐私模式下无法记日期，不阻塞提交 */
+  }
+}
+
 /**
  * 把本机做完的题和学生反馈交给老师。
  *
@@ -23,26 +33,20 @@ export async function submitToTeacher({ user, token } = {}) {
   }
 
   const config = getStudentQbankSettings();
-  if (!config.configured) {
-    return {
-      ok: false,
-      reason: "not-configured",
-      message: "还没填班级口令，到设置里填一次就能交",
-    };
-  }
-
+  const personal = !config.classCode;
   const address = config.address || api.DEFAULT_SYNC_ADDRESS;
 
   try {
     const result = await api.submitQbankRecords({
       userId: user.user_id,
       address,
-      classCode: config.classCode,
-      secret: config.secret,
+      classCode: personal ? "" : config.classCode,
+      secret: personal ? "" : config.secret,
       deviceUuid: getSyncDeviceUuid(),
       nickname: user.nickname,
       studentNo: config.studentNo,
       realName: config.realName,
+      personal,
       lastSubmitAttemptId: getQbankLastSubmitAttemptId(),
       token: token || user.token,
       onSubmitted: ({ maxAttemptId, reportCount }) => {
@@ -51,7 +55,11 @@ export async function submitToTeacher({ user, token } = {}) {
       },
     });
 
-    const parts = [`已交给老师 · ${result.submittedCount} 条`];
+    const parts = [
+      personal
+        ? `已交到全站排行榜 · ${result.submittedCount} 条`
+        : `已交给老师 · ${result.submittedCount} 条`,
+    ];
     if (Number(result.reportCount) > 0) {
       parts.push(`反馈 ${result.reportCount} 条`);
     }
@@ -60,6 +68,7 @@ export async function submitToTeacher({ user, token } = {}) {
       parts.push(`题库更新了 ${result.update.updated} 处`);
     }
 
+    markAutoUploadedToday();
     return { ok: true, result, message: parts.join("，") };
   } catch (e) {
     const raw = String(e?.message || "");

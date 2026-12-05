@@ -6,6 +6,13 @@ import "../styles/leaderboard.css";
 
 const ALGORITHM_COPY =
   "按加权分排序：难题做对得分高，做错扣少量分，同一道题只算最后一次";
+const RANKING_RULES = [
+  "一、答对的题按难度计分：L0 每题 1 分，每高一个难度多 0.25 分，L5 每题 2.25 分。",
+  "二、做题面也算分：做过的每道题加 0.2 分。",
+  "三、正确率越高，加分越多。",
+  "四、分数相同时，平均用时越短排得越前。",
+  "五、只有把作答提交给老师之后才会进榜；榜上只显示昵称，不显示学号。",
+];
 
 function finiteNumber(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -46,14 +53,8 @@ function displayNameText(value) {
   return displayName || "—";
 }
 
-function scopeText(data, localClassCode) {
-  const scope = String(data?.scope || "").trim().toLowerCase();
-  if (scope === "global") return "全站排行榜";
-  if (scope === "class") {
-    const classCode = String(data?.class_code || localClassCode || "").trim().toUpperCase();
-    return classCode ? `本班排行榜 · ${classCode}` : "本班排行榜";
-  }
-  return "排行榜";
+function scopeText(scope) {
+  return scope === "class" ? "本班排行榜" : "全站排行榜";
 }
 
 function TrophyIcon() {
@@ -179,7 +180,10 @@ function LeaderboardRows({ items, me, isTeacher }) {
 
 export default function Leaderboard() {
   const { user } = useApp();
-  const [settings] = useState(() => getStudentQbankSettings());
+  const syncCfg = getStudentQbankSettings();
+  const classCode = syncCfg.classCode || "";
+  const [scope, setScope] = useState(classCode ? "class" : "global");
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [deviceUuid] = useState(() => {
     try {
       return getSyncDeviceUuid();
@@ -196,7 +200,7 @@ export default function Leaderboard() {
   useEffect(() => {
     let alive = true;
     setView({ status: "loading", data: null });
-    api.leaderboard(settings.classCode, deviceUuid)
+    api.leaderboard(scope === "class" ? classCode : "", deviceUuid)
       .then((data) => {
         if (!alive) return;
         const items = Array.isArray(data?.items) ? data.items : [];
@@ -211,21 +215,19 @@ export default function Leaderboard() {
         setView({ status: "error", data: null });
       });
     return () => { alive = false; };
-  }, [settings.classCode, deviceUuid, requestKey]);
+  }, [classCode, deviceUuid, requestKey, scope]);
 
   const data = view.status === "ready" || view.status === "empty" ? view.data : null;
   const items = Array.isArray(data?.items) ? data.items : [];
   const me = data?.me || items.find((item) => item.is_me === true) || null;
   const isTeacher = user?.role === "teacher" || user?.role === "admin";
-  const currentScopeText = view.status === "loading"
-    ? "正在确认榜单范围…"
-    : scopeText(data, settings.classCode);
+  const currentScopeText = scopeText(scope);
 
   return (
     <div
       className="container leaderboard-page"
       data-status={view.status}
-      data-scope={data?.scope || ""}
+      data-scope={scope}
     >
       <header className="leaderboard-heading">
         <span className="leaderboard-trophy"><TrophyIcon /></span>
@@ -236,6 +238,102 @@ export default function Leaderboard() {
           <p>{ALGORITHM_COPY}</p>
         </div>
       </header>
+
+      <div
+        className="lb-scope-row"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 8,
+          marginTop: 14,
+        }}
+      >
+        <button
+          type="button"
+          className={`chip ${scope === "global" ? "on" : ""}`}
+          onClick={() => setScope("global")}
+        >
+          全站榜
+        </button>
+        <button
+          type="button"
+          className={`chip ${scope === "class" ? "on" : ""}`}
+          onClick={() => setScope("class")}
+          disabled={!classCode}
+        >
+          本班榜
+        </button>
+        <button
+          type="button"
+          className="lb-help"
+          aria-label="排名规则说明"
+          aria-expanded={rulesOpen}
+          aria-controls="leaderboard-rules"
+          onClick={() => setRulesOpen((open) => !open)}
+          style={{
+            display: "grid",
+            width: 40,
+            height: 40,
+            flex: "0 0 40px",
+            padding: 0,
+            placeItems: "center",
+            border: "1px solid var(--app-line)",
+            borderRadius: "50%",
+            color: "var(--app-ink-2, var(--ink-2))",
+            background: "var(--app-card)",
+            fontSize: 16,
+            fontWeight: 750,
+          }}
+        >
+          ?
+        </button>
+      </div>
+
+      {!classCode && (
+        <p
+          className="lb-scope-hint"
+          style={{
+            margin: "7px 0 0",
+            color: "var(--app-ink-3, var(--ink-3))",
+            fontSize: 12,
+            lineHeight: 1.55,
+          }}
+        >
+          填了班级口令才能看本班榜
+        </p>
+      )}
+
+      {rulesOpen && (
+        <section
+          id="leaderboard-rules"
+          className="lb-rules"
+          aria-label="排名规则说明"
+          style={{
+            marginTop: 12,
+            padding: "14px 16px",
+            border: "1px solid var(--app-line)",
+            borderRadius: 14,
+            color: "var(--app-ink-2, var(--ink-2))",
+            background: "var(--app-card)",
+            boxShadow: "var(--shadow-card, var(--shadow))",
+          }}
+        >
+          <strong style={{ color: "var(--app-ink, var(--ink))", fontSize: 14 }}>怎么算分</strong>
+          {RANKING_RULES.map((rule) => (
+            <p
+              key={rule}
+              style={{
+                margin: "7px 0 0",
+                fontSize: 12,
+                lineHeight: 1.65,
+              }}
+            >
+              {rule}
+            </p>
+          ))}
+        </section>
+      )}
 
       {view.status === "loading" && <LoadingList />}
 
