@@ -412,7 +412,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   overflow-x: auto; overflow-y: auto; overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   overflow-wrap: break-word; word-break: normal; line-break: strict;
-  text-align: justify; text-justify: inter-character;
+  text-align: left;
   scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
 }
 .qcard-stem.is-overflowing {
@@ -482,14 +482,14 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   font-size: var(--lg); line-height: 1.95; letter-spacing: .005em;
   font-weight: 500; color: var(--ink);
   overflow-wrap: break-word; word-break: normal; line-break: strict;
-  text-align: justify; text-justify: inter-character;
+  text-align: left;
 }
 .answer-block {
   font-family: var(--font-body); font-size: var(--lg); line-height: 1.8;
   padding: var(--s4) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
   margin: var(--s6) 0 var(--s4);
   overflow-wrap: break-word; word-break: normal; line-break: strict;
-  text-align: justify; text-justify: inter-character;
+  text-align: left;
 }
 .solution-toggle {
   display: flex; align-items: center; justify-content: space-between; width: 100%;
@@ -505,12 +505,12 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   padding: var(--s4) var(--s6); border-radius: 0 var(--r-sm) var(--r-sm) 0;
   margin: var(--s3) 0 var(--s2);
   overflow-wrap: break-word; word-break: normal; line-break: strict;
-  text-align: justify; text-justify: inter-character;
+  text-align: left;
 }
 .solution-step {
   display: flex; gap: var(--s3); padding: var(--s2) 0;
   overflow-wrap: break-word; word-break: normal; line-break: strict;
-  text-align: justify; text-justify: inter-character;
+  text-align: left;
 }
 .solution-step em {
   font-style: normal; color: var(--accent); font-weight: 600; font-size: var(--xs);
@@ -524,7 +524,6 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   border: 1px solid var(--line-2); border-radius: var(--r-sm); background: var(--paper);
   text-align: left; cursor: pointer; transition: border-color var(--t), background var(--t);
   overflow-wrap: break-word; word-break: normal; line-break: strict;
-  text-justify: inter-character;
 }
 .option:hover { border-color: var(--ink-3); }
 .option.on { border-color: var(--accent); background: var(--accent-wk); }
@@ -727,8 +726,9 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   min-width: 0; max-width: 100%; overflow-x: auto; overflow-y: hidden;
   scrollbar-width: thin; scrollbar-color: var(--line-2) transparent;
   overflow-wrap: break-word; word-break: normal; line-break: strict;
-  text-align: justify; text-justify: inter-character;
+  text-align: left;
 }
+.katex, .katex-display { text-align: inherit; }
 .solution-modal-stem { margin-top: var(--s2); font-size: var(--md); line-height: 1.9; }
 .solution-modal-answer { margin-top: var(--s2); font-size: var(--lg); line-height: 1.85; }
 .solution-modal-stem::-webkit-scrollbar,
