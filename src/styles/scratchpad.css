@@ -60,6 +60,14 @@
   display: block;
   background: transparent;
   touch-action: none;
+  overscroll-behavior: contain;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html.gs-scratchpad-open body {
+  overscroll-behavior-y: contain;
 }
 
 .scratchpad-toolbar {

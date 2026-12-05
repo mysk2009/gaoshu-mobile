@@ -202,11 +202,16 @@ export default function Scratchpad({ questionId }) {
   }, [normalizedId, resizeCanvas, saveQuestion]);
 
   useEffect(() => {
-    const onResize = () => resizeCanvas(true);
+    const onResize = () => {
+      if (drawingRef.current) drawingRef.current = null;
+      resizeCanvas(true);
+    };
     window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
     window.visualViewport?.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onResize);
       window.visualViewport?.removeEventListener("resize", onResize);
     };
   }, [resizeCanvas]);
@@ -236,7 +241,14 @@ export default function Scratchpad({ questionId }) {
     };
   };
 
+  const exceedsJumpLimit = (canvas, from, to) => {
+    const rect = canvas.getBoundingClientRect();
+    const limit = Math.max(80, Math.min(rect.width, rect.height) * 0.5);
+    return Math.hypot(to.x - from.x, to.y - from.y) > limit;
+  };
+
   const onPointerDown = (event) => {
+    if (!event.isPrimary) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const point = pointFromEvent(event);
     const canvas = canvasRef.current;
@@ -256,6 +268,7 @@ export default function Scratchpad({ questionId }) {
   };
 
   const onPointerMove = (event) => {
+    if (!event.isPrimary) return;
     const drawing = drawingRef.current;
     const canvas = canvasRef.current;
     if (!drawing || drawing.pointerId !== event.pointerId || !canvas) return;
@@ -263,6 +276,12 @@ export default function Scratchpad({ questionId }) {
     const point = pointFromEvent(event);
     if (!point) return;
     const context = canvas.getContext("2d");
+    if (exceedsJumpLimit(canvas, drawing.last, point)) {
+      drawing.last = point;
+      context.beginPath();
+      context.moveTo(point.x, point.y);
+      return;
+    }
     applyBrush(context);
     const middle = {
       x: (drawing.last.x + point.x) / 2,
@@ -275,7 +294,7 @@ export default function Scratchpad({ questionId }) {
     drawing.last = point;
   };
 
-  const finishStroke = (event) => {
+  const onPointerUp = (event) => {
     const drawing = drawingRef.current;
     const canvas = canvasRef.current;
     if (!drawing || drawing.pointerId !== event.pointerId || !canvas) return;
@@ -283,12 +302,21 @@ export default function Scratchpad({ questionId }) {
     const point = pointFromEvent(event);
     if (point) {
       const context = canvas.getContext("2d");
-      applyBrush(context);
-      context.quadraticCurveTo(drawing.last.x, drawing.last.y, point.x, point.y);
-      context.stroke();
+      if (!exceedsJumpLimit(canvas, drawing.last, point)) {
+        applyBrush(context);
+        context.quadraticCurveTo(drawing.last.x, drawing.last.y, point.x, point.y);
+        context.stroke();
+      }
     }
     drawingRef.current = null;
     try { canvas.releasePointerCapture(event.pointerId); } catch (error) { /* 忽略 */ }
+    saveQuestion(activeQuestionRef.current);
+  };
+
+  const cancelStroke = (event) => {
+    const drawing = drawingRef.current;
+    if (!drawing || drawing.pointerId !== event.pointerId) return;
+    drawingRef.current = null;
     saveQuestion(activeQuestionRef.current);
   };
 
@@ -338,8 +366,9 @@ export default function Scratchpad({ questionId }) {
           aria-label="手写演算区域"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
-          onPointerUp={finishStroke}
-          onPointerCancel={finishStroke}
+          onPointerUp={onPointerUp}
+          onPointerCancel={cancelStroke}
+          onLostPointerCapture={cancelStroke}
         />
 
         {open && (
