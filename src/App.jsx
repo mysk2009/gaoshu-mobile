@@ -35,6 +35,7 @@ import {
 import { submitToTeacher } from "./lib/qbankSubmit";
 import { useQbankAutoRefresh } from "./lib/useQbankAutoRefresh";
 import { bindGlobal, isOn, setOn as setSoundOn } from "./lib/sound";
+import { MOBILE_APP_VERSION, openFeedback } from "./lib/feedback";
 import {
   ROLE, roleLabel, roleOf, canEnterTeacherView, defaultViewRole, resolveViewRole,
 } from "./lib/roles";
@@ -217,6 +218,7 @@ function MobileDock({ user, viewRole }) {
 function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchViewRole }) {
   const loc = useLocation();
   const navigate = useNavigate();
+  const isTeacher = viewRole === ROLE.TEACHER;
   const [navOpen, setNavOpen] = useState(false);
   const navMoreRef = useRef(null);
 
@@ -345,6 +347,22 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
               <span className="auth-label-compact">登录</span>
             </NavLink>
           )}
+          <button
+            type="button"
+            className="header-settings-link"
+            aria-label="反馈建议"
+            title="反馈建议"
+            onClick={() => openFeedback(isTeacher ? "teacher" : "student", {
+              version: MOBILE_APP_VERSION,
+              page: loc.pathname,
+            })}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="M3.5 6.5 12 13l8.5-6.5" />
+            </svg>
+          </button>
           <NavLink
             to="/settings"
             className={({ isActive }) => `header-settings-link${isActive ? " active" : ""}`}

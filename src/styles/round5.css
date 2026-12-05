@@ -17,6 +17,7 @@
 .header-settings-link {
   display: inline-flex;
   min-width: 40px;
+  height: 40px;
   min-height: 40px;
   padding: 0 11px;
   border: 1px solid transparent;
@@ -25,8 +26,11 @@
   justify-content: center;
   gap: 6px;
   color: var(--ink-2);
+  background: transparent;
   font-size: 12px;
   font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
   transition:
     color 180ms var(--r5-ease),
     border-color 180ms var(--r5-ease),
@@ -49,6 +53,32 @@
 
 .header-settings-link:active {
   transform: scale(.94);
+}
+
+@media (min-width: 821px) and (max-width: 1100px) {
+  .header-settings-link {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 1px solid rgba(36, 74, 77, .16);
+    border-radius: 50%;
+    color: #24575e;
+    background: rgba(255, 255, 255, .84);
+    box-shadow:
+      0 8px 18px -16px rgba(23, 63, 72, .55),
+      inset 0 1px 0 rgba(255, 255, 255, .98);
+  }
+
+  .header-settings-link span {
+    display: none;
+  }
+
+  .header-settings-link svg {
+    width: 21px;
+    height: 21px;
+  }
 }
 
 @media (max-width: 820px) {
