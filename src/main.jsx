@@ -16,6 +16,7 @@ import "./styles/visual-upgrade.css";
 import "./styles/visual-2026.css";
 import "./styles/motion-trim.css";
 import "./styles/scratchpad.css";
+import "./styles/tablet-layout.css";
 import "./styles/print.css";
 import App from "./App";
 

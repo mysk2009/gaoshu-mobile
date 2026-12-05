@@ -1,0 +1,183 @@
+/* Tablet-only product layout. Phones and wide screens keep their existing CSS. */
+
+.leaderboard-self-panel {
+  display: none !important;
+}
+
+@media (min-width: 768px) and (max-width: 1100px) {
+  .page {
+    width: 100%;
+    max-width: 900px !important;
+    margin: 0 auto !important;
+    padding-bottom: calc(var(--dock-space, 60px) + var(--dock-clearance, 9px)) !important;
+  }
+
+  .page > .container,
+  .page > .container-narrow {
+    width: 100%;
+    max-width: 900px !important;
+    margin: 0 auto !important;
+    padding-right: 24px !important;
+    padding-left: 24px !important;
+  }
+
+  .page > .bleed-inner,
+  .page > .page-sheet,
+  .bank-page .bleed-inner {
+    width: 100%;
+    max-width: 900px !important;
+    margin-right: auto !important;
+    margin-left: auto !important;
+    padding-right: 24px !important;
+    padding-left: 24px !important;
+  }
+
+  .bank-page,
+  .bank-page .hero-band,
+  .bank-page .page-sheet {
+    max-width: 100%;
+  }
+
+  :root body .page .bank-page .qlist,
+  :root body .page .bank-page .qlist-skeleton {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 20px !important;
+    align-items: stretch;
+  }
+
+  .bank-page .qlist > div,
+  .bank-page .qlist > div > .qcard {
+    min-width: 0;
+    height: 100%;
+  }
+
+  :root body .page .wb-action-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 20px !important;
+  }
+
+  .practice-mode-grid {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 20px !important;
+  }
+
+  .practice-mode-grid > .chip {
+    width: 100%;
+  }
+
+  .practice-filter-grid {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 20px !important;
+  }
+
+  .leaderboard-results {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .leaderboard-results.has-self {
+    grid-template-columns: minmax(0, 1fr) 258px;
+  }
+
+  .leaderboard-results .leaderboard-list-card,
+  .leaderboard-results .leaderboard-self-card {
+    min-width: 0;
+    margin-top: 14px;
+  }
+
+  .leaderboard-self-panel {
+    display: block !important;
+    position: sticky;
+    top: 88px;
+  }
+
+  .leaderboard-self-eyebrow {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--app-accent, var(--accent));
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .08em;
+  }
+
+  .leaderboard-self-main {
+    align-items: flex-start;
+  }
+
+  .leaderboard-self-total {
+    display: grid;
+    gap: 2px;
+    text-align: right;
+  }
+
+  .leaderboard-self-total span {
+    color: var(--app-ink-3, var(--ink-3));
+    font-size: 11px;
+  }
+
+  .leaderboard-self-total strong {
+    color: var(--app-ink, var(--ink));
+    font-size: 22px;
+  }
+
+  .leaderboard-results .leaderboard-row.is-inline-self,
+  .leaderboard-results .leaderboard-gap-row {
+    display: none !important;
+  }
+
+  .leaderboard-table-head,
+  .leaderboard-row,
+  .leaderboard-skeleton-row {
+    grid-template-columns: 34px minmax(0, 1fr) 42px 48px 54px 44px;
+    gap: 5px;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .leaderboard-table-head {
+    font-size: 10px;
+  }
+
+  .leaderboard-student {
+    font-size: 13px;
+  }
+
+  .leaderboard-stat,
+  .leaderboard-score {
+    font-size: 12px;
+  }
+
+  .mobile-dock {
+    position: fixed !important;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 70;
+    display: flex !important;
+    width: calc(100% - 48px);
+    height: var(--dock-height, 60px);
+    max-width: 900px !important;
+    max-height: var(--dock-height, 60px);
+    min-height: var(--dock-height, 60px);
+    margin: 0 auto !important;
+    padding: 5px 0 calc(6px + env(safe-area-inset-bottom, 0px));
+    border-radius: 12px 12px 0 0;
+    align-items: stretch;
+    overflow: hidden;
+  }
+
+  .mobile-dock-link {
+    display: flex;
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    min-height: 48px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+}

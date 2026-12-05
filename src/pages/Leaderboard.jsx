@@ -94,7 +94,7 @@ function LoadingList() {
   );
 }
 
-function LeaderboardRow({ item, index }) {
+function LeaderboardRow({ item, index, inlineSelf = false }) {
   const rank = Number(item.rank);
   const rankClass = rank === 1
     ? "is-gold"
@@ -107,7 +107,7 @@ function LeaderboardRow({ item, index }) {
   const displayName = displayNameText(item.display_name);
   return (
     <li
-      className={`leaderboard-row ${rankClass}${self ? " is-me" : ""}`}
+      className={`leaderboard-row ${rankClass}${self ? " is-me" : ""}${inlineSelf ? " is-inline-self" : ""}`}
       key={`${rank}-${displayName}-${index}`}
       data-rank={rank || ""}
       data-me={self ? "true" : undefined}
@@ -141,9 +141,11 @@ function LeaderboardRows({ items, me, isTeacher }) {
       Number(item.rank) === Number(me.rank)
     )
   ));
-  const showMine = Boolean(me) && !meInTop && !isTeacher;
+  const showSelfPanel = Boolean(me) && !isTeacher;
+  const showOutOfTop = showSelfPanel && !meInTop;
 
   return (
+    <div className={`leaderboard-results${showSelfPanel ? " has-self" : ""}`}>
     <div className="leaderboard-list-card">
       <div className="leaderboard-table-head" aria-hidden="true">
         <span>名次</span>
@@ -157,7 +159,7 @@ function LeaderboardRows({ items, me, isTeacher }) {
         {top.map((item, index) => (
           <LeaderboardRow key={`${item.rank}-${item.display_name}-${index}`} item={item} index={index} />
         ))}
-        {showMine && (
+        {showOutOfTop && (
           <>
             <li
               className="leaderboard-gap-row"
@@ -170,10 +172,32 @@ function LeaderboardRows({ items, me, isTeacher }) {
             >
               ···
             </li>
-            <LeaderboardRow item={{ ...me, is_me: true }} index={top.length} />
+            <LeaderboardRow item={{ ...me, is_me: true }} index={top.length} inlineSelf />
           </>
         )}
       </ol>
+    </div>
+    {showSelfPanel && (
+      <aside className="leaderboard-self-card leaderboard-self-panel" aria-label="我的名次">
+        <span className="leaderboard-self-eyebrow">我的名次</span>
+        <div className="leaderboard-self-main">
+          <div>
+            <div className="leaderboard-self-rank num">{rankText(me.rank)}</div>
+            <div className="leaderboard-self-identity">
+              <strong className="leaderboard-self-name">{displayNameText(me.display_name)}</strong>
+            </div>
+          </div>
+          <div className="leaderboard-self-total">
+            <span>得分</span>
+            <strong className="num">{scoreText(me.score)}</strong>
+          </div>
+        </div>
+        <p className="leaderboard-self-stats">
+          做题 {doneText(me.done_count)} 道 · 正确率 {accuracyText(me.accuracy)}
+          {" · "}平均用时 {averageSecondsText(me.avg_seconds)}
+        </p>
+      </aside>
+    )}
     </div>
   );
 }

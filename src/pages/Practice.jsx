@@ -300,7 +300,7 @@ function Setup() {
           <div><strong>自定义模式</strong>：用一句话写题型、难度和数量要求，AI 从候选里挑。</div>
         </div>
       )}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <div className="practice-mode-grid" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {[["profile", "档案模式"], ["plan", "计划模式"], ["custom", "自定义模式"]].map(([key, label]) => (
           <button key={key} type="button" className={`chip ${mode === key ? "on" : ""}`}
             style={{ padding: "0 16px" }} onClick={() => switchMode(key)}>
@@ -375,7 +375,7 @@ function Setup() {
             : "（可选）"} {filterOpen ? "▲" : "▼"}
         </button>
         {filterOpen && (
-          <div style={{ marginTop: 14, display: "grid", gap: 14 }}>
+          <div className="practice-filter-grid" style={{ marginTop: 14, display: "grid", gap: 14 }}>
             <div>
               <div className="dim xs" style={{ marginBottom: 6 }}>题型</div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
