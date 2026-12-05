@@ -527,11 +527,26 @@ function TeacherPublishBlock({ current, classes = [], cloudCode, cloudSecret, us
   }
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div>
       <h2 className="h3">最近 30 天导入</h2>
       <div className="sm" style={{ marginTop: 6, color: "var(--ink-2)", lineHeight: 1.6 }}>
         这里只列最近 30 天导入的题。已经删掉的题不会出现在这个列表里，要撤下架请用上面的「发布本班改动」。
       </div>
+      {list.length > 0 && (
+        <>
+          <div className="publish-bar">
+            <button type="button" className="btn" onClick={doPublish} disabled={Boolean(busy)}>
+              {busy === "publish" ? "发布中…" : `发布到云端（${pickedIds.length}）`}
+            </button>
+            <button type="button" className="btn btn-bad" onClick={doDelete} disabled={Boolean(busy)}>
+              {busy === "delete" ? "删除中…" : `删除（${pickedIds.length}）`}
+            </button>
+          </div>
+          <div className="dim xs" style={{ marginTop: 6 }}>
+            删掉的题进运营页的删除列表，随时能恢复；也不会再发布给学生。
+          </div>
+        </>
+      )}
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 12 }}>
         {options.length > 1 && (
           <select
@@ -610,18 +625,6 @@ function TeacherPublishBlock({ current, classes = [], cloudCode, cloudSecret, us
                 </span>
               </div>
             ))}
-          </div>
-
-          <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
-            <button type="button" className="btn" onClick={doPublish} disabled={Boolean(busy)}>
-              {busy === "publish" ? "发布中…" : `发布到云端（${pickedIds.length}）`}
-            </button>
-            <button type="button" className="btn btn-bad" onClick={doDelete} disabled={Boolean(busy)}>
-              {busy === "delete" ? "删除中…" : `删除（${pickedIds.length}）`}
-            </button>
-          </div>
-          <div className="dim xs" style={{ marginTop: 6 }}>
-            删掉的题进运营页的删除列表，随时能恢复；也不会再发布给学生。
           </div>
         </>
       )}
@@ -2419,8 +2422,8 @@ export default function Teacher({ section = "" } = {}) {
                 toast={toast}
                 refreshKey={qbankPublishRefresh}
               >
-                <div className="rule" style={{ margin: "24px 0 14px" }} />
-                <div className="dim xs" style={{ marginBottom: 16, lineHeight: 1.6 }}>
+                <div className="rule" style={{ margin: "6px 0 4px" }} />
+                <div className="dim xs" style={{ marginBottom: 8, lineHeight: 1.6 }}>
                   上面处理本班所有改动（包括撤下已删题）；下面只管理最近 30 天导入的题。
                 </div>
                 <TeacherPublishBlock
