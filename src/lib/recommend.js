@@ -890,10 +890,16 @@ export async function _candidatePool(
   masteryOverride = null,
   freshOverride = null,
   daySeed = null,
+  poolSizeOverride = null,
 ) {
   const source = dataSource()
   const requested = want !== null && want !== undefined ? clampN(want) : 8
-  const poolSize = Math.min(100, Math.max(20, 2 * requested))
+  const requestedPoolSize = Number(poolSizeOverride)
+  const poolSize = poolSizeOverride !== null &&
+    poolSizeOverride !== undefined &&
+    Number.isFinite(requestedPoolSize)
+    ? Math.max(1, Math.min(5000, Math.trunc(requestedPoolSize)))
+    : Math.min(100, Math.max(20, 2 * requested))
   const hidden = userId ? new Set(await source.hiddenIds(userId)) : new Set()
   const exclude = new Set(excludeIds || [])
   const rows = []
@@ -990,8 +996,11 @@ export async function _candidatePool(
     const item = {
       id: questionId,
       kp,
+      type: String(question.type || ''),
       level: question.level,
       level_fit: question.level_fit,
+      source: String(question.source || ''),
+      stem: Array.from(String(question.stem || '')).slice(0, 80).join(''),
       p_correct: pythonRound(p, 3),
       tag,
       score: pythonRound(score, 4),
@@ -1043,15 +1052,53 @@ export async function buildCandidates(
   })
 }
 
-export async function practicePlan(userId, n = 8) {
+export async function practicePlan(userId, n = 8, opts = {}) {
+  const {
+    types = null,
+    levels = null,
+    sourceKw = '',
+    order = '',
+  } = opts || {}
   const count = clampN(n)
-  const [candidates, total] = await _candidatePool(userId, count)
+  const hasOptions = Boolean(
+    (Array.isArray(types) && types.length) ||
+    (Array.isArray(levels) && levels.length) ||
+    String(sourceKw || '').trim() ||
+    order,
+  )
+  const [poolCandidates, total] = await _candidatePool(
+    userId,
+    count,
+    null,
+    null,
+    null,
+    null,
+    hasOptions ? 5000 : null,
+  )
   void total
+  const typeSet = Array.isArray(types) && types.length
+    ? new Set(types.map((value) => String(value)))
+    : null
+  const levelSet = Array.isArray(levels) && levels.length
+    ? new Set(levels.map((value) => Number(value)).filter(Number.isFinite))
+    : null
+  const sourceFilter = String(sourceKw || '').trim()
+  const candidates = poolCandidates.filter((candidate) => {
+    if (typeSet && !typeSet.has(String(candidate.type || ''))) return false
+    if (levelSet && !levelSet.has(Number(candidate.level))) return false
+    if (
+      sourceFilter &&
+      !String(candidate.source || '').includes(sourceFilter)
+    ) {
+      return false
+    }
+    return true
+  })
   const seen = await recentSeen(userId)
-  const order = { gap: 0, review: 1, stretch: 2 }
+  const tagOrder = { gap: 0, review: 1, stretch: 2 }
   const ranked = [...candidates].sort((left, right) => {
-    const leftOrder = order[left.tag] ?? 3
-    const rightOrder = order[right.tag] ?? 3
+    const leftOrder = tagOrder[left.tag] ?? 3
+    const rightOrder = tagOrder[right.tag] ?? 3
     if (leftOrder !== rightOrder) return leftOrder - rightOrder
     const leftKey = left._error_kind
       ? -left._rank_score
@@ -1061,7 +1108,34 @@ export async function practicePlan(userId, n = 8) {
       : Math.abs(right.p_correct - 0.7) + (seen.has(right.id) ? 0.25 : 0)
     return leftKey - rightKey
   })
-  const picked = ranked.slice(0, count)
+  let picked
+  if (order === 'asc') {
+    const buckets = new Map()
+    for (const candidate of ranked) {
+      const level = Number(candidate.level) || 0
+      if (!buckets.has(level)) buckets.set(level, [])
+      buckets.get(level).push(candidate)
+    }
+    picked = []
+    const keys = [...buckets.keys()].sort((left, right) => left - right)
+    while (picked.length < count && keys.length) {
+      let progressed = false
+      for (const level of keys) {
+        const bucket = buckets.get(level)
+        if (!bucket || !bucket.length) continue
+        picked.push(bucket.shift())
+        progressed = true
+        if (picked.length >= count) break
+      }
+      if (!progressed) break
+    }
+    picked.sort(
+      (left, right) =>
+        (Number(left.level) || 0) - (Number(right.level) || 0),
+    )
+  } else {
+    picked = ranked.slice(0, count)
+  }
   const cleanCandidates = candidates.map((candidate) => {
     const copy = { ...candidate }
     delete copy._rank_score
@@ -1083,6 +1157,7 @@ export async function practicePlan(userId, n = 8) {
     available: picked.length,
     mode: 'rules',
     fallback: true,
+    filters: { types, levels, sourceKw, order },
   }
 }
 

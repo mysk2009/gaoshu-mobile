@@ -36,6 +36,22 @@ const TYPE_LABEL = {
   calc: "计算题",
   proof: "证明题",
 };
+const PLAN_FILTERS = {
+  "基础薄弱": { levels: [0, 1, 2], easyFirst: true },
+  "预习": { levels: [0, 1], easyFirst: true },
+  "考研": { sourceKw: "考研" },
+  "期末考": { sourceKw: "习题" },
+  "补考": { levels: [0, 1, 2] },
+  "竞赛": { sourceKw: "竞赛" },
+};
+const TYPE_FILTERS = [
+  ["single", "单选"],
+  ["blank", "填空"],
+  ["calc", "计算"],
+  ["proof", "证明"],
+];
+const LEVEL_FILTERS = [0, 1, 2, 3, 4, 5];
+const SOURCE_FILTERS = ["考研", "竞赛", "习题"];
 const PRACTICE_CLOCK_KEY = "gs_practice_clock";
 const IDLE_PAUSE_MS = 2 * 60 * 1000;
 const formatReason = (value) => {
@@ -89,14 +105,47 @@ function Setup() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [errExpired, setErrExpired] = useState(false);
+  const [mode, setMode] = useState("profile");
+  const [plan, setPlan] = useState("");
+  const [custom, setCustom] = useState("");
+  const [types, setTypes] = useState([]);
+  const [levels, setLevels] = useState([]);
+  const [sourceKw, setSourceKw] = useState("");
+  const [easyFirst, setEasyFirst] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [modeHelp, setModeHelp] = useState(false);
   const saved = getPractice();
   const llm = getLlm();
 
   const start = async () => {
-    setBusy(true); setErr(""); setErrExpired(false);
+    setErr(""); setErrExpired(false);
+    const wantN = Number.parseInt(n, 10);
+    if (!Number.isFinite(wantN) || wantN < 8 || wantN > 50) {
+      setErr("题数填 8 到 50 之间");
+      return;
+    }
+    if (mode === "plan" && !plan.trim()) {
+      setErr("计划模式要先选用途");
+      return;
+    }
+    if (mode === "custom" && !custom.trim()) {
+      setErr("自定义模式要先写要求");
+      return;
+    }
+    setBusy(true);
     const notices = [];
     try {
-      const r = await api.recommend(user ? user.user_id : undefined, n);
+      const recommendTypes = mode === "custom" && !types.length
+        ? TYPE_FILTERS.map(([key]) => key)
+        : types;
+      const r = await api.get("/api/recommend", {
+        user_id: user ? user.user_id : undefined,
+        n: wantN,
+        types: recommendTypes.join(","),
+        levels: levels.join(","),
+        source_kw: sourceKw,
+        order: easyFirst ? "asc" : "",
+      });
       let ids = (r.practice || []).map((x) => x.id);
       let why = {};
       let whyMode = "rules";
@@ -106,10 +155,15 @@ function Setup() {
         if (item.reason) why[item.id] = item.reason;
       });
       if (ids.length === 0) {
-        setErr("当前没有可推荐的题：题库可能为空、题目都已折叠或已下架");
+        setErr("当前没有符合条件且可推荐的题：请调整筛选，或确认题库没有为空/下架");
         return;
       }
-      if (r.shortfall) notices.push(`题库当前只有 ${r.available} 道可练，先按这些出。`);
+      if (r.shortfall) {
+        const hasFilter = types.length || levels.length || sourceKw;
+        notices.push(hasFilter
+          ? `符合筛选条件的只有 ${r.available} 道，先按这些出。`
+          : `题库当前只有 ${r.available} 道可练，先按这些出。`);
+      }
 
       if (llm.key && r.candidates && r.candidates.length) {
         try {
@@ -118,11 +172,18 @@ function Setup() {
             try { const p = await api.profile(user.user_id); summary = p.summary || {}; } catch (e) { summary = {}; }
           }
           // 让 AI 挑满你要的道数（原来硬编码上限 8，导致「AI 挑 8 道 + 规则补 22 道」）
-          const aiWant = Math.max(1, Math.min(n, 30));
-          const ai = await api.aiRecommend(r.candidates, summary, aiWant, llm.key, llm.base, llm.model);
+          const aiWant = Math.max(1, Math.min(wantN, 30));
+          const ai = await api.post("/api/ai/recommend", {
+            candidates: r.candidates,
+            profile_summary: summary,
+            want: aiWant,
+            mode,
+            plan: mode === "plan" ? plan.trim() : "",
+            request: mode === "custom" ? custom.trim() : "",
+          });
           if (!ai.fallback && (ai.picked || []).length) {
             const pickedIds = ai.picked.map((x) => x.id);
-            ids = [...pickedIds, ...ids.filter((i) => !pickedIds.includes(i))].slice(0, n);
+            ids = [...pickedIds, ...ids.filter((i) => !pickedIds.includes(i))].slice(0, wantN);
             whyMode = "ai";
             aiMode = ai.mode || "ai";
             aiPickedCount = pickedIds.length;
@@ -131,7 +192,7 @@ function Setup() {
             notices.push(fill === 0
               ? `AI 按你的薄弱点挑满了 ${pickedIds.length} 道，每道都写了理由。`
               : `AI 挑了 ${pickedIds.length} 道，其余 ${fill} 道按掌握度补齐。`);
-            if (user && Object.keys(why).length) {
+            if (mode === "profile" && user && Object.keys(why).length) {
               try {
                 await api.savePracticeReasons(user.user_id,
                   Object.entries(why).map(([question_id, reason]) => ({ question_id, why: reason })));
@@ -144,10 +205,41 @@ function Setup() {
           notices.push("AI 精选没成功，已退回规则排序。");
         }
       }
+      const typeById = new Map(
+        (r.candidates || []).map((candidate) => [candidate.id, candidate.type]),
+      );
+      const levelById = new Map(
+        (r.candidates || []).map((candidate) => [candidate.id, Number(candidate.level)]),
+      );
+      const typeOrder = { single: 0, blank: 1, calc: 2, proof: 3 };
+      ids.sort((left, right) => (
+        easyFirst
+          ? (levelById.get(left) ?? 0) - (levelById.get(right) ?? 0)
+          : (typeOrder[typeById.get(left)] ?? 9) -
+            (typeOrder[typeById.get(right)] ?? 9)
+      ));
+
+      const filterParts = [];
+      if (types.length) {
+        filterParts.push(types
+          .map((value) => ({ single: "单选", blank: "填空", calc: "计算", proof: "证明" }[value]))
+          .filter(Boolean)
+          .join("/"));
+      }
+      if (levels.length) filterParts.push(levels.map((value) => `L${value}`).join("/"));
+      if (sourceKw && !(mode === "plan" && plan === sourceKw)) filterParts.push(sourceKw);
+      const baseSource = mode === "plan"
+        ? `计划练习单·${plan.trim()}`
+        : mode === "custom"
+          ? "自定义练习单"
+          : "系统练习单";
+      const source = filterParts.filter(Boolean).length
+        ? `${baseSource}（${filterParts.filter(Boolean).join(" · ")}）`
+        : baseSource;
       setPractice({
         ids,
         index: 0,
-        source: "系统练习单",
+        source,
         why,
         whyMode,
         aiMode,
@@ -161,26 +253,174 @@ function Setup() {
     } finally { setBusy(false); }
   };
 
+  const switchMode = (key) => {
+    setMode(key);
+    setTypes([]);
+    setLevels([]);
+    setSourceKw("");
+    setEasyFirst(false);
+  };
+
+  const choosePlan = (value) => {
+    setPlan(value);
+    const filters = PLAN_FILTERS[value] || {};
+    setSourceKw(filters.sourceKw || "");
+    setLevels(filters.levels || []);
+    setEasyFirst(Boolean(filters.easyFirst));
+  };
+
   return (
     <div className="container-narrow practice-page">
       <div className="hero-band">
         <div className="label">练习</div>
         <h1 className="h1" style={{ marginTop: 6 }}>今天练几道</h1>
-        <p className="lead" style={{ marginTop: 10 }}>
-          题数你自己定。系统会先补你掌握度低的点，再按难度窗口挑；不够就按库里现有的给你，不会凑重复题。
-        </p>
       </div>
 
       <div className="rule" style={{ margin: "40px 0 32px" }} />
 
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+        <div className="side-title" style={{ margin: 0 }}>练习方式</div>
+        <button
+          type="button"
+          aria-label="三种练习方式的说明"
+          aria-expanded={modeHelp}
+          onClick={() => setModeHelp((value) => !value)}
+          style={{
+            width: 24, height: 24, borderRadius: "50%",
+            border: "1px solid var(--line-2)", background: "transparent",
+            color: "var(--ink-3)", fontSize: 12, lineHeight: 1,
+            cursor: "pointer", padding: 0,
+          }}
+        >?</button>
+      </div>
+      {modeHelp && (
+        <div className="notice" style={{ marginTop: 12, lineHeight: 1.75 }}>
+          <div><strong>档案模式</strong>：按你的掌握度和错题来排，先补薄弱知识点。</div>
+          <div><strong>计划模式</strong>：按考研、期末考、补考等用途自动带上来源和难度范围。</div>
+          <div><strong>自定义模式</strong>：用一句话写题型、难度和数量要求，AI 从候选里挑。</div>
+        </div>
+      )}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {[["profile", "档案模式"], ["plan", "计划模式"], ["custom", "自定义模式"]].map(([key, label]) => (
+          <button key={key} type="button" className={`chip ${mode === key ? "on" : ""}`}
+            style={{ padding: "0 16px" }} onClick={() => switchMode(key)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {mode === "profile" && (
+        <p className="dim" style={{ marginTop: 14 }}>
+          系统会先补你掌握度低的点，再按难度窗口挑；不够就按题库现有的给你，不会凑重复题。
+        </p>
+      )}
+      {mode === "plan" && (
+        <div style={{ marginTop: 14 }}>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {Object.keys(PLAN_FILTERS).map((item) => (
+              <button key={item} type="button" className={`chip ${plan === item ? "on" : ""}`}
+                onClick={() => choosePlan(item)}>
+                {item}
+              </button>
+            ))}
+          </div>
+          <input className="input" style={{ marginTop: 10 }} value={plan}
+            placeholder="或自己写用途" onChange={(event) => setPlan(event.target.value)} />
+        </div>
+      )}
+      {mode === "custom" && (
+        <textarea className="textarea" rows={3} style={{ marginTop: 14 }} value={custom}
+          placeholder="例：多出证明题，难度中等偏上，20 分钟能做完，避开我最近做过的"
+          onChange={(event) => setCustom(event.target.value)} />
+      )}
+
       <div className="side-title">题数</div>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
+        <span className="dim sm">自己输</span>
+        <input
+          className="input"
+          type="number"
+          inputMode="numeric"
+          min={8}
+          max={50}
+          value={n}
+          style={{ width: 92, height: 38, flex: "0 0 92px", textAlign: "center" }}
+          onChange={(event) => {
+            const raw = event.target.value;
+            if (raw === "") { setN(""); return; }
+            const value = Number.parseInt(raw, 10);
+            setN(Number.isFinite(value) ? Math.min(50, Math.max(1, value)) : "");
+          }}
+          onBlur={() => {
+            const value = Number.parseInt(n, 10);
+            setN(Number.isFinite(value) ? Math.min(50, Math.max(8, value)) : 8);
+          }}
+        />
+        <span className="dim sm">道（8–50）</span>
+      </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {SIZES.map((s) => (
-          <button key={s} type="button" className={`chip ${n === s ? "on" : ""}`}
+          <button key={s} type="button" className={`chip ${Number(n) === s ? "on" : ""}`}
             style={{ padding: "0 16px" }} onClick={() => setN(s)}>
             {s} 道
           </button>
         ))}
+      </div>
+
+      <div style={{ marginTop: 26 }}>
+        <button type="button" className="btn btn-sm btn-quiet"
+          onClick={() => setFilterOpen((value) => !value)}>
+          筛选{types.length || levels.length || sourceKw || easyFirst
+            ? `（已选 ${types.length + levels.length + (sourceKw ? 1 : 0) + (easyFirst ? 1 : 0)} 项）`
+            : "（可选）"} {filterOpen ? "▲" : "▼"}
+        </button>
+        {filterOpen && (
+          <div style={{ marginTop: 14, display: "grid", gap: 14 }}>
+            <div>
+              <div className="dim xs" style={{ marginBottom: 6 }}>题型</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {TYPE_FILTERS.map(([key, label]) => (
+                  <button key={key} type="button" className={`chip ${types.includes(key) ? "on" : ""}`}
+                    onClick={() => setTypes((current) => current.includes(key)
+                      ? current.filter((value) => value !== key)
+                      : [...current, key])}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="dim xs" style={{ marginBottom: 6 }}>难度</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {LEVEL_FILTERS.map((level) => (
+                  <button key={level} type="button" className={`chip ${levels.includes(level) ? "on" : ""}`}
+                    onClick={() => setLevels((current) => current.includes(level)
+                      ? current.filter((value) => value !== level)
+                      : [...current, level])}>
+                    L{level}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="dim xs" style={{ marginBottom: 6 }}>来源</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {SOURCE_FILTERS.map((keyword) => (
+                  <button key={keyword} type="button" className={`chip ${sourceKw === keyword ? "on" : ""}`}
+                    onClick={() => setSourceKw((value) => value === keyword ? "" : keyword)}>
+                    {keyword}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <button type="button" className={`chip ${easyFirst ? "on" : ""}`}
+                onClick={() => setEasyFirst((value) => !value)}>
+                由易到难排列
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {saved && saved.ids && saved.ids.length > 0 && (
@@ -223,7 +463,7 @@ function Setup() {
 
       <div className="practice-setup-actions" style={{ display: "flex", gap: 10, marginTop: 40, flexWrap: "wrap" }}>
         <button type="button" className="btn btn-primary btn-lg mobile-row-action" onClick={start} disabled={busy}>
-          {busy ? "正在排…" : `开始 ${n} 道`}
+          {busy ? "正在排…" : n ? `开始 ${n} 道` : "开始"}
         </button>
         <Link className="btn btn-lg" to="/bank">回题库自己勾</Link>
         <Link className="btn btn-lg btn-quiet" to="/diagnostic">先做诊断卷（12 道）</Link>

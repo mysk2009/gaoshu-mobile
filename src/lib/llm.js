@@ -219,24 +219,61 @@ export async function followupQuestion(question, history, userText, signal) {
 
 /**
  * Let the model rank candidates that the local rule engine has already found.
- * Only lightweight metadata is sent; question stems, answers and solutions stay
- * on the device.
+ * Only lightweight metadata and a short stem excerpt are sent; answers and
+ * solutions stay on the device.
  */
-export async function pickQuestions(candidates, profileSummary, want = 8, signal) {
+export async function pickQuestions(
+  candidates,
+  profileSummary,
+  want = 8,
+  mode = "profile",
+  plan = "",
+  request = "",
+  signal,
+) {
   const config = readLlmConfig()
   if (!config.key) {
     return { mode: 'rules', fallback: true, code: 'no_key', picked: [] }
   }
 
+  const candidateInputs = []
+  const rawCandidates = (Array.isArray(candidates) ? candidates : [])
+    .filter((item) => String(item?.id ?? '').trim())
+  if (mode === 'plan' || mode === 'custom') {
+    const groups = new Map()
+    for (const item of rawCandidates) {
+      const type = String(item?.type ?? '')
+      if (!groups.has(type)) groups.set(type, [])
+      groups.get(type).push(item)
+    }
+    const queues = [...groups.values()]
+    while (
+      candidateInputs.length < 100 &&
+      queues.some((queue) => queue.length)
+    ) {
+      for (const queue of queues) {
+        const item = queue.shift()
+        if (item) candidateInputs.push(item)
+        if (candidateInputs.length >= 100) break
+      }
+    }
+  } else {
+    candidateInputs.push(...rawCandidates.slice(0, 100))
+  }
+
   const candidateRows = []
   const allowed = new Set()
-  for (const item of (Array.isArray(candidates) ? candidates : []).slice(0, 100)) {
+  for (const item of candidateInputs) {
     const id = String(item?.id ?? '').trim()
     if (!id || allowed.has(id)) continue
     allowed.add(id)
     candidateRows.push({
       id,
       kp: String(item?.kp ?? item?.kp_main ?? ''),
+      type: String(item?.type ?? ''),
+      level: Number(item?.level),
+      source: Array.from(String(item?.source ?? '')).slice(0, 24).join(''),
+      stem: Array.from(String(item?.stem ?? '')).slice(0, 60).join(''),
       p_correct: Number(item?.p_correct),
       tag: String(item?.tag ?? ''),
     })
@@ -253,12 +290,27 @@ export async function pickQuestions(candidates, profileSummary, want = 8, signal
   ].join('\n')
   const profileText = JSON.stringify(profileSummary || {})
   const profileExcerpt = Array.from(profileText).slice(0, 2000).join('')
-  const userPrompt = [
+  const userPromptParts = [
     `学生档案摘要：\n${profileExcerpt}`,
     `候选题目（只能从这里挑）：\n${JSON.stringify(candidateRows)}`,
     `必须挑满 ${count} 道（少给不算完成任务），按补缺口优先。`,
     '只输出 JSON：{"picked":[{"id":"...","why":"一句话理由（20字内）"}]}',
-  ].join('\n\n')
+  ]
+  if (mode === 'plan') {
+    userPromptParts.push(
+      `本次选题用途：${plan}。考研偏综合与计算/证明；期末考偏基础与章节均衡；补考偏容易与核心概念；竞赛偏技巧与综合；预习和基础薄弱偏基础题。`,
+    )
+  } else if (mode === 'custom') {
+    userPromptParts.push(
+      `本次选题的硬性要求（用户原话）：${request}。在候选里优先满足；做不到就挑最接近的，并在 why 里说明取舍。`,
+    )
+  }
+  if (mode === 'plan' || mode === 'custom') {
+    userPromptParts.push(
+      '输出顺序就是做题顺序：先选择题(single)，再填空题(blank)，再计算题(calc)，最后证明题(proof)。',
+    )
+  }
+  const userPrompt = userPromptParts.join('\n\n')
 
   try {
     const base = validatedBase(config.base)
@@ -300,6 +352,15 @@ export async function pickQuestions(candidates, profileSummary, want = 8, signal
       if (picked.length >= count) break
     }
     if (!picked.length) throw new Error('选题结果没有有效候选')
+    const typeOrder = { single: 0, blank: 1, calc: 2, proof: 3 }
+    const typeById = new Map(
+      candidateRows.map((row) => [row.id, row.type]),
+    )
+    picked.sort(
+      (left, right) =>
+        (typeOrder[typeById.get(left.id)] ?? 9) -
+        (typeOrder[typeById.get(right.id)] ?? 9),
+    )
     return { mode: 'ai', fallback: false, picked }
   } catch {
     return { mode: 'rules', fallback: true, code: 'llm_error', picked: [] }

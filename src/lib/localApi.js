@@ -1177,7 +1177,24 @@ async function localRequest(path, options = {}) {
     return localRequest("/api/me/attempts", {});
   }
   if (pathname === "/api/profile") return profile(userId);
-  if (pathname === "/api/recommend") return practicePlan(userId, number(query.n, 8));
+  if (pathname === "/api/recommend") {
+    const types = String(query.types || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const levels = String(query.levels || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .map((value) => Number(value))
+      .filter((value) => Number.isFinite(value));
+    return practicePlan(userId, number(query.n, 8), {
+      types: types.length ? types : null,
+      levels: levels.length ? levels : null,
+      sourceKw: String(query.source_kw || "").trim(),
+      order: String(query.order || "").trim(),
+    });
+  }
   if (pathname === "/api/diagnostic") {
     const items = await diagnosticIds(userId);
     return {
@@ -1316,10 +1333,17 @@ async function localRequest(path, options = {}) {
     return { text: answer.text, fallback: false };
   }
   if (pathname === "/api/ai/recommend") {
+    const mode = String(body.mode || "profile").trim() || "profile";
+    const plan = String(body.plan || "");
+    const request = String(body.request || "");
     return pickQuestions(
       body.candidates,
       body.profile_summary,
       number(body.want, 8),
+      mode,
+      plan,
+      request,
+      undefined,
     );
   }
   if (pathname === "/api/ai/profile_text") {

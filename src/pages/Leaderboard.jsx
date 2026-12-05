@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import * as api from "../lib/api";
+import { useApp } from "../App";
 import { getStudentQbankSettings, getSyncDeviceUuid } from "../lib/store";
 import "../styles/leaderboard.css";
 
@@ -74,33 +75,6 @@ function RankBadge({ rank, rankClass }) {
   );
 }
 
-function MyRankCard({ me, totalStudents, sticky }) {
-  const displayName = displayNameText(me.display_name);
-  return (
-    <article
-      className={`leaderboard-self-card${sticky ? " is-sticky" : ""}`}
-      aria-label="我的排行榜名次"
-    >
-      <div className="leaderboard-self-main">
-        <div>
-          <span className="leaderboard-overline">我的名次</span>
-          <div className="leaderboard-self-identity">
-            <strong className="leaderboard-self-name" title={displayName}>{displayName}</strong>
-            <span className="leaderboard-self-rank">第 {rankText(me.rank)} 名</span>
-          </div>
-        </div>
-        <span className="leaderboard-self-total">
-          共 {Number(totalStudents || 0).toLocaleString("zh-CN")} 人
-        </span>
-      </div>
-      <p className="leaderboard-self-stats">
-        做题 {doneText(me.done_count)} · 正确率 {accuracyText(me.accuracy)}
-        {" · "}平均 {averageSecondsText(me.avg_seconds)}
-      </p>
-    </article>
-  );
-}
-
 function LoadingList() {
   return (
     <div className="leaderboard-skeleton" aria-label="排行榜加载中" aria-busy="true">
@@ -119,7 +93,55 @@ function LoadingList() {
   );
 }
 
-function LeaderboardRows({ items }) {
+function LeaderboardRow({ item, index }) {
+  const rank = Number(item.rank);
+  const rankClass = rank === 1
+    ? "is-gold"
+    : rank === 2
+      ? "is-silver"
+      : rank === 3
+        ? "is-bronze"
+        : "";
+  const self = item.is_me === true;
+  const displayName = displayNameText(item.display_name);
+  return (
+    <li
+      className={`leaderboard-row ${rankClass}${self ? " is-me" : ""}`}
+      key={`${rank}-${displayName}-${index}`}
+      data-rank={rank || ""}
+      data-me={self ? "true" : undefined}
+    >
+      <RankBadge rank={item.rank} rankClass={rankClass} />
+      <strong className="leaderboard-student" title={displayName}>
+        {displayName}
+        {self && (
+          <span style={{
+            marginLeft: 6, padding: "1px 5px", borderRadius: 4,
+            background: "var(--app-accent, var(--accent))", color: "#fff",
+            fontSize: 10, fontWeight: 700,
+          }}>我</span>
+        )}
+      </strong>
+      <span className="leaderboard-stat num">{doneText(item.done_count)}</span>
+      <span className="leaderboard-stat num">{accuracyText(item.accuracy)}</span>
+      <span className="leaderboard-stat num">{averageSecondsText(item.avg_seconds)}</span>
+      <span className="leaderboard-score num">{scoreText(item.score)}</span>
+    </li>
+  );
+}
+
+function LeaderboardRows({ items, me, isTeacher }) {
+  const top = items.slice(0, 10);
+  const meInTop = Boolean(me) && top.some((item) => (
+    item.is_me === true ||
+    (
+      Number.isFinite(Number(item.rank)) &&
+      Number.isFinite(Number(me.rank)) &&
+      Number(item.rank) === Number(me.rank)
+    )
+  ));
+  const showMine = Boolean(me) && !meInTop && !isTeacher;
+
   return (
     <div className="leaderboard-list-card">
       <div className="leaderboard-table-head" aria-hidden="true">
@@ -131,41 +153,32 @@ function LeaderboardRows({ items }) {
         <span>得分</span>
       </div>
       <ol className="leaderboard-list">
-        {items.map((item, index) => {
-          const rank = Number(item.rank);
-          const rankClass = rank === 1
-            ? "is-gold"
-            : rank === 2
-              ? "is-silver"
-              : rank === 3
-                ? "is-bronze"
-                : "";
-          const self = item.is_me === true;
-          const displayName = displayNameText(item.display_name);
-          return (
+        {top.map((item, index) => (
+          <LeaderboardRow key={`${item.rank}-${item.display_name}-${index}`} item={item} index={index} />
+        ))}
+        {showMine && (
+          <>
             <li
-              className={`leaderboard-row ${rankClass}${self ? " is-me" : ""}`}
-              key={`${rank}-${displayName}-${index}`}
-              data-rank={rank || ""}
-              data-me={self ? "true" : undefined}
+              className="leaderboard-gap-row"
+              aria-hidden="true"
+              style={{
+                display: "grid", minHeight: 30, placeItems: "center",
+                borderBottom: "1px solid var(--app-line)",
+                color: "var(--app-ink-3, var(--ink-3))", letterSpacing: 3,
+              }}
             >
-              <RankBadge rank={item.rank} rankClass={rankClass} />
-              <strong className="leaderboard-student" title={displayName}>
-                {displayName}
-              </strong>
-              <span className="leaderboard-stat num">{doneText(item.done_count)}</span>
-              <span className="leaderboard-stat num">{accuracyText(item.accuracy)}</span>
-              <span className="leaderboard-stat num">{averageSecondsText(item.avg_seconds)}</span>
-              <span className="leaderboard-score num">{scoreText(item.score)}</span>
+              ···
             </li>
-          );
-        })}
+            <LeaderboardRow item={{ ...me, is_me: true }} index={top.length} />
+          </>
+        )}
       </ol>
     </div>
   );
 }
 
 export default function Leaderboard() {
+  const { user } = useApp();
   const [settings] = useState(() => getStudentQbankSettings());
   const [deviceUuid] = useState(() => {
     try {
@@ -202,11 +215,8 @@ export default function Leaderboard() {
 
   const data = view.status === "ready" || view.status === "empty" ? view.data : null;
   const items = Array.isArray(data?.items) ? data.items : [];
-  const me = data?.me || null;
-  const totalStudents = Number(data?.total_students || 0);
-  const meInItems = items.some((item) => item.is_me === true);
-  const stickyMine = Boolean(me && (Number(me.rank) > 20 || !meInItems));
-  const showMyRank = Boolean(me);
+  const me = data?.me || items.find((item) => item.is_me === true) || null;
+  const isTeacher = user?.role === "teacher" || user?.role === "admin";
   const currentScopeText = view.status === "loading"
     ? "正在确认榜单范围…"
     : scopeText(data, settings.classCode);
@@ -230,10 +240,7 @@ export default function Leaderboard() {
       {view.status === "loading" && <LoadingList />}
 
       {view.status === "ready" && (
-        <>
-          {showMyRank && <MyRankCard me={me} totalStudents={totalStudents} sticky={stickyMine} />}
-          <LeaderboardRows items={items} />
-        </>
+        <LeaderboardRows items={items} me={me} isTeacher={isTeacher} />
       )}
 
       {view.status === "empty" && (
