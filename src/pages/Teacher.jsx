@@ -214,7 +214,9 @@ function teacherQbankCloudSettings(current, cloudCode, cloudSecret) {
   };
 }
 
-function QbankPublishBlock({ current, classes = [], cloudCode, cloudSecret, user, toast, refreshKey = 0 }) {
+function QbankPublishBlock({
+  current, classes = [], cloudCode, cloudSecret, user, toast, refreshKey = 0, children,
+}) {
   const [pending, setPending] = useState(null);
   const [error, setError] = useState("");
   const [publishing, setPublishing] = useState(false);
@@ -328,6 +330,7 @@ function QbankPublishBlock({ current, classes = [], cloudCode, cloudSecret, user
         <div className="sm" style={{ marginTop: 8 }}>
           还没有班级。先去教师首页建一个班，再回来发布。
         </div>
+        {children}
       </section>
     );
   }
@@ -349,29 +352,8 @@ function QbankPublishBlock({ current, classes = [], cloudCode, cloudSecret, user
       <div className="sm" style={{ marginTop: 6, color: "var(--ink-2)", lineHeight: 1.6 }}>
         你对题库做的所有改动（新增、修改、<strong>删除已发过的题</strong>）都在这里一次性发给本班。
       </div>
-      {targets.length > 1 && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
-          <span className="sm">发给</span>
-          <select
-            className="select"
-            style={{ maxWidth: 200 }}
-            value={target.code}
-            onChange={(event) => setPublishTo(event.target.value)}
-            aria-label="选择要发布的班级"
-          >
-            {targets.map((item) => (
-              <option key={item.code} value={item.code}>{item.name}</option>
-            ))}
-          </select>
-        </div>
-      )}
-      <div className="sm" style={{ marginTop: 8 }}>
-        {pending === null
-          ? (error ? "未发布的改动读取失败" : "正在读取未发布的改动…")
-          : summary}
-      </div>
       {(total > 0 || targets.length > 1) && (
-        <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+        <div className="publish-bar">
           {total > 0 && (
             <button
               type="button"
@@ -394,6 +376,27 @@ function QbankPublishBlock({ current, classes = [], cloudCode, cloudSecret, user
           )}
         </div>
       )}
+      {targets.length > 1 && (
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10 }}>
+          <span className="sm">发给</span>
+          <select
+            className="select"
+            style={{ maxWidth: 200 }}
+            value={target.code}
+            onChange={(event) => setPublishTo(event.target.value)}
+            aria-label="选择要发布的班级"
+          >
+            {targets.map((item) => (
+              <option key={item.code} value={item.code}>{item.name}</option>
+            ))}
+          </select>
+        </div>
+      )}
+      <div className="sm" style={{ marginTop: 8 }}>
+        {pending === null
+          ? (error ? "未发布的改动读取失败" : "正在读取未发布的改动…")
+          : summary}
+      </div>
       {error && (
         <div className="notice" role="alert" style={{ marginTop: 12, borderLeftColor: "var(--bad)" }}>
           {error}
@@ -414,6 +417,7 @@ function QbankPublishBlock({ current, classes = [], cloudCode, cloudSecret, user
           </div>
         </Modal>
       )}
+      {children}
     </section>
   );
 }
@@ -2414,20 +2418,21 @@ export default function Teacher({ section = "" } = {}) {
                 user={user}
                 toast={toast}
                 refreshKey={qbankPublishRefresh}
-              />
-              <div className="rule" style={{ margin: "24px 0 14px" }} />
-              <div className="dim xs" style={{ marginBottom: 16, lineHeight: 1.6 }}>
-                上面处理本班所有改动（包括撤下已删题）；下面只管理最近 30 天导入的题。
-              </div>
-              <TeacherPublishBlock
-                current={current}
-                classes={classes}
-                cloudCode={cloudCode}
-                cloudSecret={cloudSecret}
-                user={user}
-                toast={toast}
-                onDeleted={() => setQbankPublishRefresh((value) => value + 1)}
-              />
+              >
+                <div className="rule" style={{ margin: "24px 0 14px" }} />
+                <div className="dim xs" style={{ marginBottom: 16, lineHeight: 1.6 }}>
+                  上面处理本班所有改动（包括撤下已删题）；下面只管理最近 30 天导入的题。
+                </div>
+                <TeacherPublishBlock
+                  current={current}
+                  classes={classes}
+                  cloudCode={cloudCode}
+                  cloudSecret={cloudSecret}
+                  user={user}
+                  toast={toast}
+                  onDeleted={() => setQbankPublishRefresh((value) => value + 1)}
+                />
+              </QbankPublishBlock>
             </>
           )}
 

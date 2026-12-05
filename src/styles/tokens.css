@@ -3702,6 +3702,24 @@ html {
 /* 讲评清单需要 900px 表格空间，教师页“更多”卡片适度放宽。 */
 .teacher-page .teacher-unified-more { max-width: 1100px; }
 
+/* 发布操作在长清单前吸顶；移动端让出实测固定顶栏高度。 */
+.publish-bar {
+  position: sticky;
+  top: 65px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0 12px;
+  background: var(--app-bg, var(--bg, #fff));
+}
+
+@media (max-width: 820px) {
+  .publish-bar {
+    top: var(--gs-fixed-header-height, 0px);
+  }
+}
+
 
 /* -------------------------------------------------------- 顶部导航条 + 页脚全屏
    只去掉这两条外层容器的 1120 上限；各页内容区宽度仍按各自规则 */
