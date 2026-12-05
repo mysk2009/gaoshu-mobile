@@ -95,30 +95,53 @@
   line-height: 1.55;
 }
 
-.donate-qr {
-  display: grid;
-  width: 200px;
-  height: 200px;
-  margin: 0 auto;
+.donate-qr-frame {
+  width: min(220px, 60vw);
+  height: 220px;
+  margin: 14px auto 10px;
   overflow: hidden;
-  border: 1px solid rgba(36, 74, 77, .1);
-  border-radius: 14px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.donate-qr {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  object-fit: cover;
+  object-position: center 42%;
+  object-view-box: inset(23.15% 25% 40.16%);
+  background: #fff;
+}
+
+@supports not (object-view-box: inset(0)) {
+  .donate-qr {
+    transform: scale(2);
+    transform-origin: center 42%;
+  }
+}
+
+.donate-qr-placeholder {
+  display: grid;
+  width: min(220px, 60vw);
+  height: 220px;
+  margin: 14px auto 10px;
+  border: 1px solid rgba(36, 74, 77, .08);
+  border-radius: 10px;
   place-items: center;
-  color: #7a8585;
+  color: #b2b8b6;
   background: #efefec;
   font-size: 14px;
   font-weight: 600;
 }
 
-.donate-qr img {
-  display: block;
-  width: 200px;
-  height: 200px;
-  object-fit: contain;
-}
-
-.donate-qr.is-placeholder img {
-  display: none;
+.donate-qr-note {
+  margin: 0 0 10px;
+  color: #8a9493;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
 }
 
 .donate-reminder {

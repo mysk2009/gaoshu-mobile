@@ -7,7 +7,10 @@ export default function DonateDialog({ open, onClose }) {
   const [qrMissing, setQrMissing] = useState(false);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {
+      setQrMissing(false);
+      return undefined;
+    }
 
     const previousOverflow = document.body.style.overflow;
     const onKeyDown = (event) => {
@@ -55,16 +58,22 @@ export default function DonateDialog({ open, onClose }) {
 
           <p className="donate-amount-note">建议金额 9.9 元 / 学期（自愿，不设上限也不设下限）</p>
 
-          <div className={`donate-qr${qrMissing ? " is-placeholder" : ""}`}>
-            <img
-              src="/donate-qr.png"
-              alt="收款码"
-              width="200"
-              height="200"
-              onError={() => setQrMissing(true)}
-            />
-            {qrMissing && <span aria-hidden="true">收款码</span>}
-          </div>
+          {qrMissing ? (
+            <div className="donate-qr-placeholder" aria-label="收款码">
+              收款码
+            </div>
+          ) : (
+            <div className="donate-qr-frame">
+              <img
+                src="/donate-qr.png"
+                alt="微信收款码"
+                className="donate-qr"
+                onError={() => setQrMissing(true)}
+              />
+            </div>
+          )}
+
+          <p className="donate-qr-note">微信扫码，备注你的昵称</p>
 
           <p className="donate-reminder">付款请备注你的昵称，方便我们记录。已捐的同学可以随时通过反馈邮箱要求退款。</p>
         </div>

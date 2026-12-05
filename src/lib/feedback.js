@@ -1,6 +1,6 @@
 // 反馈邮箱：学生和老师分开收，改这里就行
-export const STUDENT_FEEDBACK_EMAIL = "student-feedback@example.com";
-export const TEACHER_FEEDBACK_EMAIL = "teacher-feedback@example.com";
+export const STUDENT_FEEDBACK_EMAIL = "mysk2008@outlook.com";
+export const TEACHER_FEEDBACK_EMAIL = "1556804606@qq.com";
 export const MOBILE_APP_VERSION = "1.9";
 
 const COPIED_TOAST_ID = "gaoshu-feedback-toast";
