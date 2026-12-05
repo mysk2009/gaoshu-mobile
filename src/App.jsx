@@ -349,19 +349,16 @@ function Header({ user, viewRole, authReady, soundOn, onToggleSound, onSwitchVie
           )}
           <button
             type="button"
-            className="header-settings-link"
+            className="topbar-feedback"
             aria-label="反馈建议"
-            title="反馈建议"
-            onClick={() => openFeedback(isTeacher ? "teacher" : "student", {
-              version: MOBILE_APP_VERSION,
-              page: loc.pathname,
-            })}
+            onClick={() => openFeedback(isTeacher ? "teacher" : "student", { version: MOBILE_APP_VERSION, page: loc.pathname })}
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="5" width="18" height="14" rx="2" />
               <path d="M3.5 6.5 12 13l8.5-6.5" />
             </svg>
+            <span className="topbar-feedback-label">反馈</span>
           </button>
           <NavLink
             to="/settings"
