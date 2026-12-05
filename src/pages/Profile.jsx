@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import * as api from "../lib/api";
 import { useApp } from "../App";
-import { getLearnerUserId, getLlm } from "../lib/store";
+import { getLearnerUserId, getLlm, getSyncDeviceUuid } from "../lib/store";
 import Markdown from "../components/Markdown";
 import Hint from "../components/Hint";
 import AnimatedNumber from "../components/AnimatedNumber";
@@ -10,6 +10,7 @@ import AuthExpiredNotice from "../components/AuthExpiredNotice";
 import { InstallAppLauncher as MobileAppEntry } from "../components/InstallApp";
 import Modal from "../components/Modal";
 import { archiveFileName, exportStudentArchive } from "../lib/archive";
+import { MOBILE_APP_VERSION, openFeedback } from "../lib/feedback";
 
 const LEVEL_LABELS = [
   { level: 0, name: "套公式" },
@@ -542,6 +543,24 @@ export default function Profile() {
             {archiveStatus && <span className="xs dim" role="status">{archiveStatus}</span>}
           </div>
         )}
+      </div>
+
+      <div className="profile-feedback-section">
+        <button
+          type="button"
+          className="btn btn-sm btn-quiet profile-feedback-button"
+          onClick={() => openFeedback("student", {
+            title: "我的页面使用建议",
+            version: MOBILE_APP_VERSION,
+            device: String(getSyncDeviceUuid() || "").slice(0, 8),
+            page: "/me",
+          })}
+        >
+          反馈建议
+        </button>
+        <div className="profile-feedback-note">
+          遇到问题或想提建议，点这里发邮件给我们
+        </div>
       </div>
 
       {archiveFallback && (

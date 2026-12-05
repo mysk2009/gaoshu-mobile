@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import * as api from "../lib/api";
 import { useApp } from "../App";
-import { getAdminToken, getCloudBoardCreds, getCloudSyncLast, getSyncSettings, setCloudBoardCreds, setCloudSyncLast, prevPath } from "../lib/store";
+import { getAdminToken, getCloudBoardCreds, getCloudSyncLast, getSyncDeviceUuid, getSyncSettings, setCloudBoardCreds, setCloudSyncLast, prevPath } from "../lib/store";
 import Modal from "../components/Modal";
 import DifficultyBar from "../components/DifficultyBar";
 import Formula from "../components/Formula";
@@ -12,6 +12,7 @@ import DropdownMenu from "../components/DropdownMenu";
 import ReviewList from "../components/ReviewList";
 import QuestionImages from "../components/QuestionImages";
 import QuestionPreviewModal from "../components/QuestionPreviewModal";
+import { MOBILE_APP_VERSION, openFeedback } from "../lib/feedback";
 
 function resolveCloudBoardBase(...candidates) {
   for (const candidate of candidates) {
@@ -2680,6 +2681,23 @@ export default function Teacher({ section = "" } = {}) {
             }
           }}
         />
+      )}
+
+      {rawUser?.role === "teacher" && (
+        <div className="teacher-feedback-section">
+          <button
+            type="button"
+            className="teacher-feedback-link"
+            onClick={() => openFeedback("teacher", {
+              title: "教师工作台反馈",
+              version: MOBILE_APP_VERSION,
+              device: String(getSyncDeviceUuid() || "").slice(0, 8),
+              page: section ? `/teacher/${section}` : "/teacher",
+            })}
+          >
+            老师反馈通道
+          </button>
+        </div>
       )}
     </div>
   );
