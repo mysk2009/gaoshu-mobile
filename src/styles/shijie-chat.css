@@ -825,11 +825,13 @@ html.shijie-chat-open {
 
 .shijie-pending {
   display: flex;
+  max-width: 100%;
   min-width: 0;
   padding: 1px 1px 2px;
   align-items: center;
   gap: 7px;
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
   scrollbar-width: thin;
 }
 

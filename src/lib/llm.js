@@ -252,7 +252,7 @@ function providerImageUrl(image, base, mode = 'default') {
 
 function chatContent(message, base = '', imageMode = 'default') {
   const text = String(message?.content || '').trim()
-  const images = Array.isArray(message?.images) ? message.images.filter(Boolean).slice(0, 4) : []
+  const images = Array.isArray(message?.images) ? message.images.filter(Boolean) : []
   if (!images.length) return text
   return [
     { type: 'text', text: text || '请看看这张图片。' },

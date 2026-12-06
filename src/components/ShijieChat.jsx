@@ -13,6 +13,7 @@ import {
   createImportDiagnostic,
   failImportDiagnostic,
   finishImportDiagnostic,
+  MAX_IMPORT_IMAGE_BYTES,
   prepareImageForImport,
   updateImportDiagnostic,
 } from "../lib/imageImport";
@@ -32,8 +33,9 @@ import {
 
 const AGENT_NAME = "拾阶";
 const WELCOME = "嗨，我是拾阶。想问什么，直接说。";
-const MAX_IMAGES = 4;
 const MAX_IMAGE_SIDE = 1280;
+const MAX_TOTAL_IMAGE_BYTES = 40 * 1024 * 1024;
+const TOTAL_IMAGE_LIMIT_MESSAGE = "一次选的图太多了，分两次发吧";
 const COMPOSER_MIN_HEIGHT = 76;
 const COMPOSER_MAX_HEIGHT = 140;
 const SESSIONS_KEY = "homechat.sessions.v1";
@@ -248,6 +250,7 @@ async function compressImage(file, onStage) {
     name: prepared.name,
     width: prepared.width,
     height: prepared.height,
+    sourceBytes: prepared.sourceBytes,
     visionWarning: capability.vision === true ? "" : "模型可能看不到这张图",
   };
 }
@@ -367,6 +370,7 @@ export default function ShijieChat() {
   const [images, setImages] = useState([]);
   const [documentAttachment, setDocumentAttachment] = useState(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const [attachmentProgress, setAttachmentProgress] = useState(null);
   const [imageDiagnostic, setImageDiagnostic] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
   const [web, setWeb] = useState(() => getAiWeb());
@@ -674,25 +678,17 @@ export default function ShijieChat() {
     }
     let diagnostic = createImportDiagnostic("chat", files);
     setImageDiagnostic(diagnostic);
-    if (images.length + files.length > MAX_IMAGES) {
-      input.value = "";
-      const message = `一次最多发送 ${MAX_IMAGES} 张图片`;
-      files.forEach((_, index) => {
-        const error = new Error(message);
-        error.step = 2;
-        error.stepLabel = "准备导入";
-        diagnostic = failImportDiagnostic(diagnostic, index, error, 2);
-      });
-      setImageDiagnostic(diagnostic);
-      setError(message);
-      traceAttachment("chooseImages:count-limit", { current: images.length });
-      return;
-    }
     setAttachmentBusy(true);
+    setAttachmentProgress({ done: 0, total: files.length });
     setError("");
     try {
       const compressed = [];
       const failures = [];
+      let totalBytes = images.reduce(
+        (total, image) => total + Math.max(0, Number(image.sourceBytes || 0)),
+        0,
+      );
+      let totalLimitHit = false;
       for (let index = 0; index < files.length; index += 1) {
         const file = files[index];
         const stage = (event) => {
@@ -700,10 +696,34 @@ export default function ShijieChat() {
             updateImportDiagnostic(current, index, event)
           ));
         };
+        if (
+          file.size <= MAX_IMPORT_IMAGE_BYTES
+          && totalBytes + file.size > MAX_TOTAL_IMAGE_BYTES
+        ) {
+          const error = new Error(TOTAL_IMAGE_LIMIT_MESSAGE);
+          error.name = "TotalSizeLimitError";
+          error.step = 2;
+          error.stepLabel = "准备导入";
+          failures.push({ name: file.name, message: TOTAL_IMAGE_LIMIT_MESSAGE });
+          for (let rest = index; rest < files.length; rest += 1) {
+            setImageDiagnostic((current) => (
+              failImportDiagnostic(current, rest, error, 2)
+            ));
+          }
+          totalLimitHit = true;
+          traceAttachment("chooseImages:total-size-limit", {
+            currentBytes: totalBytes,
+            fileSize: file.size,
+            rejected: files.length - index,
+            limitBytes: MAX_TOTAL_IMAGE_BYTES,
+          });
+          break;
+        }
         traceAttachment("chooseImages:compress-start", { name: file.name });
         try {
           const image = await compressImage(file, stage);
           compressed.push(image);
+          totalBytes += Math.max(0, Number(image.sourceBytes || 0));
           setImageDiagnostic((current) => (
             updateImportDiagnostic(current, index, {
               step: 5,
@@ -735,24 +755,33 @@ export default function ShijieChat() {
             stack: cause?.stack || "",
           });
         }
+        setAttachmentProgress({ done: index + 1, total: files.length });
       }
       if (compressed.length) {
-        setImages((current) => [...current, ...compressed].slice(0, MAX_IMAGES));
+        setImages((current) => [...current, ...compressed]);
       }
-      if (failures.length) {
+      let summary = "";
+      if (totalLimitHit) {
+        summary = compressed.length
+          ? `成功添加 ${compressed.length} 张；${TOTAL_IMAGE_LIMIT_MESSAGE}`
+          : TOTAL_IMAGE_LIMIT_MESSAGE;
+      } else if (failures.length) {
         const first = failures[0];
-        const summary = compressed.length
+        summary = compressed.length
           ? `成功 ${compressed.length} 张，失败 ${failures.length} 张：${first.name}: ${first.message}`
           : first.message;
+      }
+      if (summary) {
         setError(summary);
         showToast(summary, 5200);
       }
       traceAttachment("chooseImages:state-ready", {
         added: compressed.length,
-        next: Math.min(MAX_IMAGES, images.length + compressed.length),
+        next: images.length + compressed.length,
       });
     } finally {
       setAttachmentBusy(false);
+      setAttachmentProgress(null);
       input.value = "";
       traceAttachment("chooseImages:finally");
     }
@@ -1164,7 +1193,9 @@ export default function ShijieChat() {
                     )}
                     {attachmentBusy && (
                       <span className="shijie-attachment-status" role="status">
-                        正在读取附件…
+                        {attachmentProgress
+                          ? `正在处理图片 ${attachmentProgress.done} / ${attachmentProgress.total}…`
+                          : "正在读取附件…"}
                       </span>
                     )}
                   </div>
@@ -1189,8 +1220,8 @@ export default function ShijieChat() {
                 <div className="shijie-composer-row">
                   <div className="shijie-attach-actions">
                     <label
-                      className={`shijie-attach-btn${sending || attachmentBusy || images.length >= MAX_IMAGES ? " is-disabled" : ""}`}
-                      title={`选择图片（最多 ${MAX_IMAGES} 张，自动压缩到最长边 1280）`}
+                      className={`shijie-attach-btn${sending || attachmentBusy ? " is-disabled" : ""}`}
+                      title={`选择图片（自动压缩到最长边 ${MAX_IMAGE_SIDE}，单张不超过 20 MB，合计不超过 40 MB）`}
                       aria-label="选择图片"
                     >
                       <span aria-hidden="true">📎</span>
@@ -1200,7 +1231,7 @@ export default function ShijieChat() {
                         type="file"
                         accept="image/*"
                         multiple
-                        disabled={sending || attachmentBusy || images.length >= MAX_IMAGES}
+                        disabled={sending || attachmentBusy}
                         onClick={pickerFallback.arm}
                         onChange={chooseImages}
                         aria-label="选择图片"
