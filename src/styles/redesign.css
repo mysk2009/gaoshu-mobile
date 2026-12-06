@@ -520,13 +520,29 @@
   .footer-inner {
     max-width: 760px;
     margin: 0 auto;
-    padding: 14px 14px calc(var(--dock-space, 60px) + 10px) !important;
+    padding:
+      14px
+      14px
+      calc(var(--gs-mobile-dock-height, 69px) + 72px)
+      !important;
     gap: 10px 18px;
     align-items: flex-start;
   }
 
   .footer-team {
     flex-basis: 100%;
+  }
+
+  .footer-links {
+    width: 100%;
+    flex: 1 0 100%;
+    gap: 8px 16px;
+  }
+
+  .footer-version {
+    width: 100%;
+    margin-left: 0;
+    line-height: 1.5;
   }
 
   .brand-name-compact {

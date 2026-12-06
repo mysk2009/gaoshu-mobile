@@ -151,8 +151,11 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 }
 .footer-team-toggle {
   appearance: none;
+  display: inline-flex;
   padding: 0;
   border: 0;
+  align-items: center;
+  gap: 5px;
   color: inherit;
   background: none;
   font: inherit;
@@ -162,6 +165,17 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
+}
+.footer-team-caret {
+  width: 0;
+  height: 0;
+  flex: 0 0 auto;
+  border-top: 5px solid currentColor;
+  border-right: 4px solid transparent;
+  border-left: 4px solid transparent;
+}
+.footer-team-toggle[aria-expanded="true"] .footer-team-caret {
+  transform: rotate(180deg);
 }
 .footer-team-toggle:hover { color: var(--ink-2); }
 .footer-team-toggle:focus-visible {
@@ -175,6 +189,25 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+.footer-admin-link {
+  padding: 0;
+  border: 0;
+  color: var(--ink-3);
+  background: none;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+.footer-version {
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------ 文字 */

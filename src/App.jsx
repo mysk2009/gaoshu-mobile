@@ -893,9 +893,11 @@ export default function App() {
                   className="footer-team-toggle"
                   aria-expanded={footerTeamOpen}
                   aria-controls="footer-team-list"
+                  aria-label="团队成员，5 人"
                   onClick={() => setFooterTeamOpen((open) => !open)}
                 >
-                  团队：…
+                  团队
+                  <span className="footer-team-caret" aria-hidden="true" />
                 </button>
               </div>
               {footerTeamOpen && (
@@ -908,31 +910,33 @@ export default function App() {
                 </ul>
               )}
             </div>
-            <NavLink to="/guide">使用说明</NavLink>
-            <NavLink to="/about">免责声明</NavLink>
-            <NavLink
-              to="/teacher"
-              onClick={() => {
-                // 教师账号从页脚进教师页时，顶栏也同步切到教师视图。
-                if (canEnterTeacherView(user)) switchViewRole(ROLE.TEACHER);
-              }}
-            >
-              教师
-            </NavLink>
-            <button
-              type="button"
-              onClick={() => {
-                // 已经在管理员模式：直接进运营页，不再二次要口令；退出走运营页里的「退出管理员」
-                if (adminOn) { nav("/admin"); return; }
-                setAdminInput("");
-                setAdminErr("");
-                setAdminOpen(true);
-              }}
-              style={{ background: "none", border: 0, color: "var(--ink-3)", cursor: "pointer", fontSize: "var(--xs)", padding: 0 }}
-            >
-              运营
-            </button>
-            <span style={{ marginLeft: "auto" }}>V1.9 · 2026-11-25</span>
+            <nav className="footer-links" aria-label="页脚链接">
+              <NavLink to="/guide">使用说明</NavLink>
+              <NavLink to="/about">免责声明</NavLink>
+              <NavLink
+                to="/teacher"
+                onClick={() => {
+                  // 教师账号从页脚进教师页时，顶栏也同步切到教师视图。
+                  if (canEnterTeacherView(user)) switchViewRole(ROLE.TEACHER);
+                }}
+              >
+                教师
+              </NavLink>
+              <button
+                type="button"
+                className="footer-admin-link"
+                onClick={() => {
+                  // 已经在管理员模式：直接进运营页，不再二次要口令；退出走运营页里的「退出管理员」
+                  if (adminOn) { nav("/admin"); return; }
+                  setAdminInput("");
+                  setAdminErr("");
+                  setAdminOpen(true);
+                }}
+              >
+                运营
+              </button>
+            </nav>
+            <span className="footer-version">V1.9 · 2026-11-25</span>
           </div>
         </footer>
         <MobileDock user={user} viewRole={viewRole} />
