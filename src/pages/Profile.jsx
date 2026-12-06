@@ -9,6 +9,7 @@ import AnimatedNumber from "../components/AnimatedNumber";
 import AuthExpiredNotice from "../components/AuthExpiredNotice";
 import { InstallAppLauncher as MobileAppEntry } from "../components/InstallApp";
 import Modal from "../components/Modal";
+import BackgroundSettings from "../components/BackgroundSettings";
 import { archiveFileName, exportStudentArchive } from "../lib/archive";
 import { MOBILE_APP_VERSION, openFeedback } from "../lib/feedback";
 
@@ -81,6 +82,7 @@ export default function Profile() {
   const [archiveBusy, setArchiveBusy] = useState("");
   const [archiveStatus, setArchiveStatus] = useState("");
   const [archiveFallback, setArchiveFallback] = useState("");
+  const [backgroundOpen, setBackgroundOpen] = useState(false);
   const llm = getLlm();
   const profileUserId = getLearnerUserId(user) || undefined;
 
@@ -293,6 +295,11 @@ export default function Profile() {
 
   return (
     <div className="container-narrow profile-page">
+      <BackgroundSettings
+        open={backgroundOpen}
+        onClose={() => setBackgroundOpen(false)}
+        toast={toast}
+      />
       <div className="hero-band">
         <div className="label">我的档案</div>
         <h1 className="h1" style={{ marginTop: 6 }}>{user.nickname}</h1>
@@ -303,6 +310,19 @@ export default function Profile() {
           {summaryText ? <Markdown text={summaryText} /> : "还没有画像文字。"}
         </p>
       </div>
+
+      <button
+        type="button"
+        className="profile-background-entry"
+        onClick={() => setBackgroundOpen(true)}
+      >
+        <span className="profile-background-entry-icon" aria-hidden="true">▧</span>
+        <span>
+          <strong>界面背景</strong>
+          <small>上传、轮换并管理全站自定义背景</small>
+        </span>
+        <span aria-hidden="true">›</span>
+      </button>
 
       <div className="book-entry-row">
         <button

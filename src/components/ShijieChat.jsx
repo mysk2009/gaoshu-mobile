@@ -5,7 +5,12 @@ import Markdown from "./Markdown";
 import AiModeSwitches from "./AiModeSwitches";
 import { extractDocument } from "../lib/documentText";
 import { showToast } from "../lib/feedback";
-import { chatWithAssistant } from "../lib/llm";
+import {
+  chatWithAssistant,
+  probeVision,
+  readLlmConfig,
+  unsupportedVisionMessage,
+} from "../lib/llm";
 import {
   getAiThinking,
   getAiWeb,
@@ -40,6 +45,38 @@ const SUGGESTIONS = [
   "这道题从哪下手",
   "专业以后能干什么",
 ];
+
+function showVisionModelDialog(model) {
+  document.querySelector("[data-vision-model-dialog]")?.remove();
+  const layer = document.createElement("div");
+  layer.className = "vision-model-dialog-layer";
+  layer.dataset.visionModelDialog = "";
+  layer.innerHTML = `
+    <div class="vision-model-dialog" role="dialog" aria-modal="true" aria-labelledby="vision-model-dialog-title">
+      <span class="vision-model-dialog-icon" aria-hidden="true">▧</span>
+      <h3 id="vision-model-dialog-title">当前模型不支持看图</h3>
+      <p></p>
+      <div class="vision-model-dialog-actions">
+        <button type="button" class="btn btn-primary btn-sm" data-go-settings>去设置换模型</button>
+        <button type="button" class="btn btn-sm" data-close-dialog>不附图，直接提问</button>
+      </div>
+    </div>
+  `;
+  layer.querySelector("p").textContent = unsupportedVisionMessage(model);
+  document.body.appendChild(layer);
+
+  const close = () => layer.remove();
+  layer.querySelector("[data-close-dialog]").addEventListener("click", close);
+  layer.querySelector("[data-go-settings]").addEventListener("click", () => {
+    close();
+    window.history.pushState({}, "", "/settings");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  layer.addEventListener("click", (event) => {
+    if (event.target === layer) close();
+  });
+  layer.querySelector("[data-go-settings]").focus();
+}
 
 function keepRecentMessages(messages) {
   return messages.slice(-MAX_SESSION_MESSAGES);
@@ -301,11 +338,18 @@ async function compressImage(file) {
   } catch {
     throw new Error("浏览器无法压缩这张图片，请换成 JPG 或 PNG");
   }
+  const config = readLlmConfig();
+  const capability = await probeVision(config);
+  if (capability.vision === false && capability.reason === "当前模型不支持图片输入") {
+    showVisionModelDialog(config.model);
+    throw new Error(unsupportedVisionMessage(config.model));
+  }
   return {
     url,
     name: file.name || "图片",
     width: targetWidth,
     height: targetHeight,
+    visionWarning: capability.vision === true ? "" : "模型可能看不到这张图",
   };
 }
 
@@ -377,6 +421,9 @@ function ChatMessage({ message, onPreview }) {
         {message.role === "assistant"
           ? <Markdown text={message.content} />
           : message.content && <span className="shijie-user-text">{message.content}</span>}
+        {message.role === "user" && message.visionWarning && (
+          <span className="shijie-vision-warning">{message.visionWarning}</span>
+        )}
       </div>
     </div>
   );

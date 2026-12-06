@@ -9,7 +9,7 @@ import Diagnostic from "./pages/Diagnostic";
 import Profile from "./pages/Profile";
 import Leaderboard from "./pages/Leaderboard";
 import StudyBooks from "./pages/StudyBooks";
-import Settings from "./pages/Settings";
+import SettingsPage from "./pages/Settings";
 import Login from "./pages/Login";
 import About from "./pages/About";
 import Guide from "./pages/Guide";
@@ -26,6 +26,8 @@ import AdminGate from "./components/AdminGate";
 import SeedBanner from "./components/SeedBanner";
 import OverlapAudit from "./components/OverlapAudit";
 import DonateDialog from "./components/DonateDialog";
+import VisionModelSettings from "./components/VisionModelSettings";
+import CustomBackgroundLayer from "./components/CustomBackgroundLayer";
 import * as api from "./lib/api";
 import {
   getUser, setUser, clearUser, setAdminToken, getAdminToken, subscribeAdmin, trackPath,
@@ -41,6 +43,17 @@ import {
   ROLE, roleLabel, roleOf, canEnterTeacherView, defaultViewRole, resolveViewRole,
 } from "./lib/roles";
 import "./styles/seed.css";
+
+function Settings() {
+  return (
+    <>
+      <SettingsPage />
+      <div className="container-narrow">
+        <VisionModelSettings />
+      </div>
+    </>
+  );
+}
 
 const DISCLAIMER_KEY = "gs_disclaimer_ok";
 const DISCLAIMER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -841,6 +854,7 @@ export default function App() {
     <Ctx.Provider value={ctx}>
       <OverlapAudit />
       <div className="shell">
+        <CustomBackgroundLayer />
         <Header
           user={user}
           viewRole={viewRole}

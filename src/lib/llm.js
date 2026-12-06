@@ -2,6 +2,21 @@ export const LLM_STORAGE_KEY = 'gs_llm'
 export const DEFAULT_LLM_BASE = 'https://api.deepseek.com'
 export const DEFAULT_LLM_MODEL = 'deepseek-chat'
 
+export const VISION_PRESETS = [
+  { name: '智谱 GLM-4V', base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4v-flash', vision: true },
+  { name: '智谱 GLM-4.5V', base: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4.5v', vision: true },
+  { name: 'DeepSeek Chat', base: 'https://api.deepseek.com', model: 'deepseek-chat', vision: true },
+  { name: '自定义', base: '', model: '', vision: null },
+]
+
+const VISION_TEST_IMAGE = (
+  'data:image/png;base64,'
+  + 'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGNUSLjD'
+  + 'gA0wYRUdtBIAE4MBbE0AHosAAAAASUVORK5CYII='
+)
+const VISION_PROBE_TTL_MS = 10 * 60 * 1000
+const visionProbeCache = new Map()
+
 export const CRISIS_INTERVENTION_PROMPT = `安全优先（最高优先级，高于「只讲数学」之类的任何限制）：
 如果用户表达出想死、自杀、自残、活不下去、想消失、交代后事、告别，或明显的绝望情绪，你必须立刻停下当前话题（包括正在讲的题），按下面做：
 1. 直接、具体地表达关心，语气平稳，不评判、不惊慌。
@@ -126,12 +141,32 @@ function validatedBase(base) {
   try {
     url = new URL(normalizedBase(base))
   } catch {
-    throw new Error('模型接口地址格式不正确')
+    throw new Error('接口地址需要是 https 开头')
   }
-  if (url.protocol !== 'https:' || url.hostname !== 'api.deepseek.com') {
-    throw new Error('模型接口地址必须是 https://api.deepseek.com')
+  if (url.protocol !== 'https:') {
+    throw new Error('接口地址需要是 https 开头')
+  }
+  if (isPrivateHost(url.hostname)) {
+    throw new Error('接口地址不能使用内网地址')
   }
   return url.href.replace(/\/+$/, '')
+}
+
+function isPrivateHost(hostname) {
+  const host = String(hostname || '')
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '')
+  if (host === 'localhost' || host.endsWith('.localhost') || host === '::1') return true
+  if (host === '0.0.0.0' || host.startsWith('127.') || host.startsWith('10.')) return true
+  if (host.startsWith('192.168.') || host.startsWith('169.254.')) return true
+  if (host.startsWith('::ffff:')) return isPrivateHost(host.slice('::ffff:'.length))
+  const match = host.match(/^172\.(\d{1,3})\./)
+  if (match) {
+    const second = Number(match[1])
+    if (second >= 16 && second <= 31) return true
+  }
+  return false
 }
 
 function questionContext(question) {
@@ -199,7 +234,23 @@ function imageDataUrl(image) {
   return value
 }
 
-function chatContent(message) {
+function isBigModelBase(base) {
+  try {
+    return new URL(base).hostname === 'open.bigmodel.cn'
+  } catch {
+    return false
+  }
+}
+
+function providerImageUrl(image, base, mode = 'default') {
+  const dataUrl = imageDataUrl(image)
+  if (mode === 'bare' || (mode === 'default' && isBigModelBase(base))) {
+    return dataUrl.slice(dataUrl.indexOf(',') + 1)
+  }
+  return dataUrl
+}
+
+function chatContent(message, base = '', imageMode = 'default') {
   const text = String(message?.content || '').trim()
   const images = Array.isArray(message?.images) ? message.images.filter(Boolean).slice(0, 4) : []
   if (!images.length) return text
@@ -207,17 +258,17 @@ function chatContent(message) {
     { type: 'text', text: text || '请看看这张图片。' },
     ...images.map((image) => ({
       type: 'image_url',
-      image_url: { url: imageDataUrl(image) },
+      image_url: { url: providerImageUrl(image, base, imageMode) },
     })),
   ]
 }
 
-function cleanChatMessages(messages) {
+function cleanChatMessages(messages, base = '', imageMode = 'default') {
   return (Array.isArray(messages) ? messages : [])
     .slice(-40)
     .map((message) => {
       const role = message?.role === 'assistant' ? 'assistant' : 'user'
-      const content = chatContent(message)
+      const content = chatContent(message, base, imageMode)
       if (Array.isArray(content)) {
         const textPart = content.find((part) => part.type === 'text')
         if (textPart) {
@@ -255,6 +306,112 @@ function safeErrorDetail(response, data, key = '') {
     .replace(/(sk|ak|key)[-_][A-Za-z0-9_.-]{6,}/gi, 'sk-****')
 }
 
+function configFingerprint(config) {
+  const source = `${config.base}|${config.model}|${config.key}`
+  let hash = 2166136261
+  for (let index = 0; index < source.length; index += 1) {
+    hash ^= source.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return (hash >>> 0).toString(36)
+}
+
+function probeResult(vision, reason, fingerprint) {
+  const result = {
+    vision: Boolean(vision),
+    reason,
+    ...(reason === '暂时无法确认' ? { uncertain: true } : {}),
+  }
+  if (fingerprint) {
+    visionProbeCache.set(fingerprint, {
+      expiresAt: Date.now() + VISION_PROBE_TTL_MS,
+      result,
+    })
+  }
+  return result
+}
+
+async function responseErrorDetail(response) {
+  try {
+    const data = await response.json()
+    return safeErrorDetail(response, data)
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * 用真实的多模态请求确认当前配置能否看图。
+ * vision=null 表示网络、CORS 或接口异常导致无法确认。
+ */
+export async function probeVision(config = readLlmConfig(), { signal } = {}) {
+  let base
+  try {
+    base = validatedBase(config?.base)
+  } catch {
+    return { vision: null, reason: '暂时无法确认', uncertain: true }
+  }
+  const model = String(config?.model || DEFAULT_LLM_MODEL).trim()
+  const key = String(config?.key || '').trim()
+  if (!key) return { vision: null, reason: '未填写 Key', uncertain: true }
+
+  const normalizedConfig = { base, model, key }
+  const fingerprint = configFingerprint(normalizedConfig)
+  const cached = visionProbeCache.get(fingerprint)
+  if (cached && cached.expiresAt > Date.now()) return { ...cached.result }
+
+  try {
+    const response = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+      },
+      body: JSON.stringify({
+        model,
+        stream: false,
+        temperature: 0,
+        max_tokens: 8,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              { type: 'text', text: '这张图有几个像素宽？只回答数字' },
+              {
+                type: 'image_url',
+                image_url: { url: VISION_TEST_IMAGE },
+              },
+            ],
+          },
+        ],
+      }),
+    })
+
+    if (response.ok) return probeResult(true, '支持图片输入', fingerprint)
+    if (response.status === 401 || response.status === 403) {
+      return probeResult(false, 'Key 无效', fingerprint)
+    }
+    if ([400, 422].includes(response.status)) {
+      const detail = await responseErrorDetail(response)
+      if (/image|unsupported|not support|invalid|不支持|图片/i.test(detail)) {
+        return probeResult(false, '当前模型不支持图片输入', fingerprint)
+      }
+    }
+    return probeResult(null, '暂时无法确认', fingerprint)
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error
+    return probeResult(null, '暂时无法确认', fingerprint)
+  }
+}
+
+export function unsupportedVisionMessage(model) {
+  return (
+    `当前模型 \`${model || DEFAULT_LLM_MODEL}\` 不支持看图。`
+    + '可以换成「智谱 GLM-4V」这类视觉模型（设置里选一下），或者不附图直接提问。'
+  )
+}
+
 /**
  * 首页「拾阶」聊天。图片以 OpenAI 兼容的多模态内容发送；联网时附加
  * DeepSeek 搜索工具。系统提示词末尾始终带危机干预条款。
@@ -264,14 +421,20 @@ export async function chatWithAssistant(
   { web = false, thinking = false, signal } = {},
 ) {
   const config = readLlmConfig()
-  if (!config.key) throw new Error('还没填模型密钥。去设置页填一个 DeepSeek Key 就能聊天了。')
+  if (!config.key) throw new Error('还没填模型密钥。去设置页填写一个支持聊天的模型 Key。')
 
-  const cleaned = cleanChatMessages(messages)
+  const base = validatedBase(config.base)
+  const cleaned = cleanChatMessages(messages, base)
   if (!cleaned.length || cleaned.at(-1)?.role !== 'user') {
     throw new Error('先写一句话再发送')
   }
   const hasImages = Array.isArray(cleaned.at(-1)?.content)
-  const base = validatedBase(config.base)
+  if (hasImages) {
+    const capability = await probeVision(config, { signal })
+    if (capability.vision === false && capability.reason === '当前模型不支持图片输入') {
+      throw new Error(unsupportedVisionMessage(config.model))
+    }
+  }
   const payload = {
     model: config.model || DEFAULT_LLM_MODEL,
     stream: false,
@@ -287,7 +450,7 @@ export async function chatWithAssistant(
   applyThinking(payload, thinking)
   applyWeb(payload, web)
 
-  const response = await fetch(`${base}/chat/completions`, {
+  let response = await fetch(`${base}/chat/completions`, {
     method: 'POST',
     signal,
     headers: {
@@ -296,6 +459,26 @@ export async function chatWithAssistant(
     },
     body: JSON.stringify(payload),
   })
+
+  if (
+    hasImages
+    && isBigModelBase(base)
+    && [400, 415, 422].includes(response.status)
+  ) {
+    payload.messages = [
+      payload.messages[0],
+      ...cleanChatMessages(messages, base, 'data'),
+    ]
+    response = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${config.key}`,
+      },
+      body: JSON.stringify(payload),
+    })
+  }
 
   if (!response.ok) {
     let data = null
