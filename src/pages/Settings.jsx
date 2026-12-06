@@ -1361,6 +1361,16 @@ export default function Settings() {
         </Modal>
       )}
       <div style={{ display: "none" }}>{getUser() && ""}</div>
+      <div className="dim xs" style={{ marginTop: 24, textAlign: "center" }}>
+        {(() => {
+          try {
+            if (!window.GaoshuApp) return "浏览器打开（无壳）";
+            return `App 壳版本 ${window.GaoshuApp.getVersionName()}（${window.GaoshuApp.getVersionCode()}）`;
+          } catch (e) {
+            return "App 壳版本读取失败";
+          }
+        })()}
+      </div>
     </div>
   );
 }
