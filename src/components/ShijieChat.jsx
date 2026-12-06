@@ -473,8 +473,6 @@ export default function ShijieChat() {
   const [thinking, setThinking] = useState(() => getAiThinking());
   const inputRef = useRef(null);
   const messagesRef = useRef(null);
-  const imageInputRef = useRef(null);
-  const documentInputRef = useRef(null);
   const initialNoticeRef = useRef(chatState.notice);
   const storageErrorShownRef = useRef(false);
   const sessions = chatState.sessions;
@@ -1062,23 +1060,6 @@ export default function ShijieChat() {
                   send();
                 }}
               >
-                <input
-                  ref={imageInputRef}
-                  className="shijie-file-input"
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={chooseImages}
-                  aria-label="选择图片"
-                />
-                <input
-                  ref={documentInputRef}
-                  className="shijie-file-input"
-                  type="file"
-                  accept=".pdf,.docx,.txt,.md"
-                  onChange={chooseDocument}
-                  aria-label="选择文档"
-                />
                 {(images.length > 0 || documentAttachment || attachmentBusy) && (
                   <div className="shijie-pending" aria-live="polite">
                     {images.map((image, index) => (
@@ -1123,26 +1104,39 @@ export default function ShijieChat() {
                 )}
                 <div className="shijie-composer-row">
                   <div className="shijie-attach-actions">
-                    <button
-                      type="button"
-                      onClick={() => imageInputRef.current?.click()}
-                      disabled={sending || attachmentBusy || images.length >= MAX_IMAGES}
+                    <label
+                      className={`shijie-attach-btn${sending || attachmentBusy || images.length >= MAX_IMAGES ? " is-disabled" : ""}`}
                       title={`选择图片（最多 ${MAX_IMAGES} 张，自动压缩到最长边 1280）`}
                       aria-label="选择图片"
                     >
                       <span aria-hidden="true">📎</span>
                       <span className="shijie-attach-label">图片</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => documentInputRef.current?.click()}
-                      disabled={sending || attachmentBusy}
+                      <input
+                        className="shijie-file-input"
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        disabled={sending || attachmentBusy || images.length >= MAX_IMAGES}
+                        onChange={chooseImages}
+                        aria-label="选择图片"
+                      />
+                    </label>
+                    <label
+                      className={`shijie-attach-btn${sending || attachmentBusy ? " is-disabled" : ""}`}
                       title="选择 PDF、DOCX、TXT 或 Markdown，提取文字后发送"
                       aria-label="选择文档"
                     >
                       <span aria-hidden="true">📄</span>
                       <span className="shijie-attach-label">文档</span>
-                    </button>
+                      <input
+                        className="shijie-file-input"
+                        type="file"
+                        accept=".pdf,.docx,.txt,.md"
+                        disabled={sending || attachmentBusy}
+                        onChange={chooseDocument}
+                        aria-label="选择文档"
+                      />
+                    </label>
                   </div>
                   <textarea
                     ref={inputRef}

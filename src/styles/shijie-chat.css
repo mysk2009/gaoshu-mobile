@@ -811,7 +811,12 @@ html.shijie-chat-open {
 }
 
 .shijie-file-input {
-  display: none;
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .shijie-pending {
@@ -912,7 +917,8 @@ html.shijie-chat-open {
   gap: 2px;
 }
 
-.shijie-attach-actions button {
+.shijie-attach-actions button,
+.shijie-attach-btn {
   display: inline-flex;
   min-width: 42px;
   height: 44px;
@@ -929,13 +935,15 @@ html.shijie-chat-open {
   cursor: pointer;
 }
 
-.shijie-attach-actions button:hover:not(:disabled) {
+.shijie-attach-actions button:hover:not(:disabled),
+.shijie-attach-btn:not(.is-disabled):hover {
   border-color: rgba(86, 100, 166, .14);
   color: var(--accent-deep);
   background: rgba(255, 255, 255, .88);
 }
 
-.shijie-attach-actions button:disabled {
+.shijie-attach-actions button:disabled,
+.shijie-attach-btn.is-disabled {
   opacity: .38;
   cursor: default;
 }
@@ -1142,7 +1150,8 @@ html.shijie-chat-open {
     width: 34px;
   }
 
-  .shijie-attach-actions button {
+  .shijie-attach-actions button,
+  .shijie-attach-btn {
     min-width: 38px;
     padding: 0 5px;
   }

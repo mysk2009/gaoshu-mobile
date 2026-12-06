@@ -262,6 +262,14 @@ export default function BackgroundSettings({ open, onClose, toast }) {
               multiple
               disabled={busy || loading}
               onChange={chooseImages}
+              style={{
+                position: "absolute",
+                width: 0,
+                height: 0,
+                overflow: "hidden",
+                opacity: 0,
+                pointerEvents: "none",
+              }}
             />
           </label>
           <span className="background-count">
