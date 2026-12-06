@@ -3,7 +3,9 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import Markdown from "./Markdown";
 import AiModeSwitches from "./AiModeSwitches";
-import ImageImportDiagnostic from "./ImageImportDiagnostic";
+import ImageImportDiagnostic, {
+  imageImportErrorMessage,
+} from "./ImageImportDiagnostic";
 import { extractDocument } from "../lib/documentText";
 import { showToast } from "../lib/feedback";
 import useFilePickerFallback from "../lib/useFilePickerFallback";
@@ -11,7 +13,6 @@ import {
   createImportDiagnostic,
   failImportDiagnostic,
   finishImportDiagnostic,
-  importFileFailure,
   prepareImageForImport,
   updateImportDiagnostic,
 } from "../lib/imageImport";
@@ -33,6 +34,8 @@ const AGENT_NAME = "拾阶";
 const WELCOME = "嗨，我是拾阶。想问什么，直接说。";
 const MAX_IMAGES = 4;
 const MAX_IMAGE_SIDE = 1280;
+const COMPOSER_MIN_HEIGHT = 76;
+const COMPOSER_MAX_HEIGHT = 140;
 const SESSIONS_KEY = "homechat.sessions.v1";
 const ACTIVE_SESSION_KEY = "homechat.active.v1";
 const MAX_SESSIONS = 50;
@@ -368,6 +371,7 @@ export default function ShijieChat() {
   const [previewImage, setPreviewImage] = useState(null);
   const [web, setWeb] = useState(() => getAiWeb());
   const [thinking, setThinking] = useState(() => getAiThinking());
+  const backdropRef = useRef(null);
   const inputRef = useRef(null);
   const messagesRef = useRef(null);
   const initialNoticeRef = useRef(chatState.notice);
@@ -425,6 +429,51 @@ export default function ShijieChat() {
     };
   }, [open, previewImage, sessionsOpen]);
 
+  useEffect(() => {
+    if (!open) return undefined;
+    const backdrop = backdropRef.current;
+    if (!backdrop) return undefined;
+
+    let frame = 0;
+    const syncViewport = () => {
+      frame = 0;
+      const viewport = window.visualViewport;
+      const viewportHeight = Math.max(1, viewport?.height ?? window.innerHeight);
+      const viewportTop = Math.max(0, viewport?.offsetTop ?? 0);
+      const keyboardHeight = viewport
+        ? Math.max(0, window.innerHeight - viewportHeight - viewportTop)
+        : 0;
+
+      backdrop.style.setProperty("--shijie-viewport-top", `${viewportTop}px`);
+      backdrop.style.setProperty("--shijie-viewport-height", `${viewportHeight}px`);
+      backdrop.style.setProperty("--shijie-keyboard-height", `${keyboardHeight}px`);
+
+      if (document.activeElement === inputRef.current) {
+        window.requestAnimationFrame(() => {
+          if (messagesRef.current) {
+            messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+          }
+        });
+      }
+    };
+    const scheduleViewportSync = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(syncViewport);
+    };
+
+    window.visualViewport?.addEventListener("resize", scheduleViewportSync);
+    window.visualViewport?.addEventListener("scroll", scheduleViewportSync);
+    window.addEventListener("resize", scheduleViewportSync);
+    syncViewport();
+
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      window.visualViewport?.removeEventListener("resize", scheduleViewportSync);
+      window.visualViewport?.removeEventListener("scroll", scheduleViewportSync);
+      window.removeEventListener("resize", scheduleViewportSync);
+    };
+  }, [open]);
+
   useLayoutEffect(() => {
     if (!open) return undefined;
     const textarea = inputRef.current;
@@ -434,8 +483,15 @@ export default function ShijieChat() {
       const borderHeight = textarea.offsetHeight - textarea.clientHeight;
       textarea.style.height = "auto";
       const contentHeight = textarea.scrollHeight + borderHeight;
-      textarea.style.height = `${Math.min(132, Math.max(44, contentHeight))}px`;
-      textarea.style.overflowY = contentHeight > 132 ? "auto" : "hidden";
+      textarea.style.height = `${
+        Math.min(
+          COMPOSER_MAX_HEIGHT,
+          Math.max(COMPOSER_MIN_HEIGHT, contentHeight),
+        )
+      }px`;
+      textarea.style.overflowY = contentHeight > COMPOSER_MAX_HEIGHT
+        ? "auto"
+        : "hidden";
     };
 
     resize();
@@ -586,7 +642,7 @@ export default function ShijieChat() {
       error.step = 1;
       diagnostic = failImportDiagnostic(diagnostic, 0, error, 1);
       setImageDiagnostic(diagnostic);
-      const message = "没有收到图片文件；可能是相册取消了选择，或系统没有把 File 交回页面";
+      const message = "没收到图片，请重新选择";
       setError(message);
       showToast(message, 5200);
     },
@@ -665,7 +721,10 @@ export default function ShijieChat() {
             height: image.height,
           });
         } catch (cause) {
-          failures.push(importFileFailure(cause, "图片处理失败"));
+          failures.push({
+            name: file.name,
+            message: imageImportErrorMessage(cause, file),
+          });
           setImageDiagnostic((current) => (
             failImportDiagnostic(current, index, cause, 2)
           ));
@@ -684,7 +743,7 @@ export default function ShijieChat() {
         const first = failures[0];
         const summary = compressed.length
           ? `成功 ${compressed.length} 张，失败 ${failures.length} 张：${first.name}: ${first.message}`
-          : `${first.name}: ${first.message}`;
+          : first.message;
         setError(summary);
         showToast(summary, 5200);
       }
@@ -833,6 +892,7 @@ export default function ShijieChat() {
       {open && createPortal(
         <div
           className="shijie-backdrop"
+          ref={backdropRef}
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) setOpen(false);
           }}
@@ -1109,6 +1169,23 @@ export default function ShijieChat() {
                     )}
                   </div>
                 )}
+                <textarea
+                  ref={inputRef}
+                  rows={3}
+                  value={input}
+                  maxLength={4000}
+                  placeholder="想了解什么"
+                  onChange={(event) => setInput(event.target.value)}
+                  onFocus={() => {
+                    window.requestAnimationFrame(() => {
+                      if (messagesRef.current) {
+                        messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+                      }
+                    });
+                  }}
+                  onKeyDown={onKeyDown}
+                  aria-label="聊天内容"
+                />
                 <div className="shijie-composer-row">
                   <div className="shijie-attach-actions">
                     <label
@@ -1146,16 +1223,6 @@ export default function ShijieChat() {
                       />
                     </label>
                   </div>
-                  <textarea
-                    ref={inputRef}
-                    rows={1}
-                    value={input}
-                    maxLength={4000}
-                    placeholder="想了解什么"
-                    onChange={(event) => setInput(event.target.value)}
-                    onKeyDown={onKeyDown}
-                    aria-label="聊天内容"
-                  />
                   <button
                     className="shijie-send"
                     type="submit"

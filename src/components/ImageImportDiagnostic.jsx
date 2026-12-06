@@ -3,6 +3,40 @@ import "../styles/image-import.css";
 
 const STEP_MARKS = ["①", "②", "③", "④", "⑤"];
 
+function diagnosticEnabled() {
+  if (typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).get("diag") === "1";
+}
+
+export function imageImportErrorMessage(error, file) {
+  const name = String(error?.name || "");
+  const message = String(error?.message || error || "");
+  const technicalText = `${name} ${message}`;
+  const fileType = String(file?.type || "");
+
+  if (/FileTooLarge|too large|文件.*超过|超过.*上限|20\s*MB/i.test(technicalText)) {
+    return "图片太大（超过 20MB），换一张";
+  }
+  if (/Timeout|timeout|超时/i.test(technicalText)) {
+    return "图片处理超时，请重试";
+  }
+  if (/UnsupportedFile|文件头|签名/i.test(technicalText)) {
+    return fileType.startsWith("image/")
+      ? "这张图片读不出来，换一张试试"
+      : "只能选图片文件";
+  }
+  if (
+    /NotReadable|Encoding|decode|解码|读取|0 字节|无内容|格式|损坏/i
+      .test(technicalText)
+  ) {
+    return "这张图片读不出来，换一张试试";
+  }
+  if (/Quota|storage|IndexedDB|存储|容量|空间/i.test(technicalText)) {
+    return "这台设备空间不够了，换一张小一点的图再试";
+  }
+  return "图片处理失败，请重试";
+}
+
 function statusText(file) {
   if (file.status === "success") return "成功";
   if (file.status === "failed") return "失败";
@@ -21,7 +55,7 @@ function stepText(step) {
 }
 
 export default function ImageImportDiagnostic({ report, label = "导入" }) {
-  if (!report?.files?.length) return null;
+  if (!diagnosticEnabled() || !report?.files?.length) return null;
   const total = report.files.length;
   const succeeded = report.files.filter((file) => file.status === "success").length;
   const failed = report.files.filter((file) => file.status === "failed").length;
@@ -62,7 +96,6 @@ export default function ImageImportDiagnostic({ report, label = "导入" }) {
         结果：成功 {succeeded} 张，失败 {failed} 张
         {processing ? `，处理中 ${processing} 张` : ""}
       </p>
-      <small>此区会保留到下一次导入，可截图反馈。</small>
     </section>
   );
 }

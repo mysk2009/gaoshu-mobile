@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import ImageImportDiagnostic from "./ImageImportDiagnostic";
+import ImageImportDiagnostic, {
+  imageImportErrorMessage,
+} from "./ImageImportDiagnostic";
 import {
   MAX_CUSTOM_BACKGROUND_TOTAL_BYTES,
   MAX_CUSTOM_BACKGROUNDS,
@@ -84,7 +86,7 @@ export default function BackgroundSettings({ open, onClose, toast }) {
       revokeBackgroundUrls(previousImages);
     } catch (error) {
       if (loadId === loadSequence.current) {
-        toast?.(error.message || "背景图读取失败");
+        toast?.("背景图读取失败，请重试");
       }
     } finally {
       if (loadId === loadSequence.current) setLoading(false);
@@ -117,7 +119,7 @@ export default function BackgroundSettings({ open, onClose, toast }) {
       const saved = await setConfig({ enabled: !settings.enabled });
       setSettings((current) => ({ ...current, ...saved }));
     } catch (error) {
-      toast?.(error.message || "背景设置保存失败");
+      toast?.("背景设置没保存上，请重试");
     }
   };
 
@@ -219,11 +221,12 @@ export default function BackgroundSettings({ open, onClose, toast }) {
             index: index + 1,
             reason: result.reason || "保存失败",
           });
-          if (result.reason && !reasons.includes(result.reason)) reasons.push(result.reason);
-          failureDetails.push(`${picked[index].name || "图片"}：${result.reason || "保存失败"}`);
+          const reason = imageImportErrorMessage(error, picked[index]);
+          if (!reasons.includes(reason)) reasons.push(reason);
+          failureDetails.push(`${picked[index].name || "图片"}：${reason}`);
         } catch (error) {
           failed += 1;
-          const reason = error.message || "保存失败";
+          const reason = imageImportErrorMessage(error, picked[index]);
           setImageDiagnostic((current) => (
             failImportDiagnostic(current, index, error, 2)
           ));
@@ -289,7 +292,7 @@ export default function BackgroundSettings({ open, onClose, toast }) {
       error.step = 1;
       diagnostic = failImportDiagnostic(diagnostic, 0, error, 1);
       setImageDiagnostic(diagnostic);
-      toast?.("没有收到图片文件；可能是相册取消了选择，或系统没有把 File 交回页面", 5200);
+      toast?.("没收到图片，请重新选择", 5200);
     },
   );
 
@@ -300,7 +303,7 @@ export default function BackgroundSettings({ open, onClose, toast }) {
       await refresh();
       toast?.("已删除背景图");
     } catch (error) {
-      toast?.(error.message || "背景图删除失败");
+      toast?.("背景图删除失败，请重试");
     }
   };
 
@@ -317,7 +320,7 @@ export default function BackgroundSettings({ open, onClose, toast }) {
       const saved = await setConfig({ intervalMinutes });
       setSettings((current) => ({ ...current, ...saved }));
     } catch (error) {
-      toast?.(error.message || "轮换间隔保存失败");
+      toast?.("轮换间隔没保存上，请重试");
     }
   };
 
@@ -354,10 +357,10 @@ export default function BackgroundSettings({ open, onClose, toast }) {
           data-background-storage
           data-background-count={settings.images.length}
           data-background-bytes={totalBytes}
-          title="按 IndexedDB 中压缩后 Blob 的实际字节数计算"
+          title="按图片在本机实际占用的空间计算"
         >
           已用 {formatMegabytes(totalBytes)} / 上限 200 MB（{storagePercent}%）· 共 {settings.images.length} 张
-          <small>图片压缩后只保存在这台设备的 IndexedDB 中</small>
+          <small>图片压缩后只保存在这台设备上</small>
         </p>
 
         <div className="background-setting-row">
