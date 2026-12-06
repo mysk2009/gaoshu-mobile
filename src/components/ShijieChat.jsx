@@ -18,6 +18,18 @@ const AGENT_NAME = "拾阶";
 const WELCOME = "嗨，我是拾阶。想问什么，直接说。";
 const MAX_IMAGES = 4;
 const MAX_IMAGE_SIDE = 1280;
+const IMAGE_LOAD_TIMEOUT_MS = 15000;
+const IMAGE_EXTENSIONS = new Set([
+  "jpg",
+  "jpeg",
+  "png",
+  "webp",
+  "gif",
+  "bmp",
+  "avif",
+  "heic",
+  "heif",
+]);
 const SESSIONS_KEY = "homechat.sessions.v1";
 const ACTIVE_SESSION_KEY = "homechat.active.v1";
 const MAX_SESSIONS = 50;
@@ -167,26 +179,101 @@ function relativeSessionTime(value) {
   });
 }
 
-function imageDataUrl(file) {
+function fileExtension(name) {
+  const value = String(name || "");
+  return value.includes(".") ? value.split(".").pop().toLowerCase() : "";
+}
+
+function detectImageMime(bytes) {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+  const ascii = (start, end) => (
+    String.fromCharCode(...data.slice(start, end))
+  );
+  if (data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) {
+    return "image/jpeg";
+  }
+  if (
+    data[0] === 0x89
+    && ascii(1, 4) === "PNG"
+    && data[4] === 0x0d
+    && data[5] === 0x0a
+    && data[6] === 0x1a
+    && data[7] === 0x0a
+  ) {
+    return "image/png";
+  }
+  if (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a") {
+    return "image/gif";
+  }
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") {
+    return "image/webp";
+  }
+  if (ascii(0, 2) === "BM") return "image/bmp";
+  if (ascii(4, 8) === "ftyp") {
+    const brand = ascii(8, 12);
+    if (brand === "avif" || brand === "avis") return "image/avif";
+    if (["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(brand)) {
+      return "image/heic";
+    }
+  }
+  return "";
+}
+
+function isImageCandidate(file) {
+  const type = String(file?.type || "").toLowerCase();
+  return (
+    type.startsWith("image/")
+    || ["", "application/octet-stream", "binary/octet-stream"].includes(type)
+    || IMAGE_EXTENSIONS.has(fileExtension(file?.name))
+  );
+}
+
+function fileReaderDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
     reader.onerror = () => reject(new Error("图片读取失败，请重新选择"));
+    reader.onabort = () => reject(new Error("图片读取被中断，请重新选择"));
     reader.readAsDataURL(file);
   });
+}
+
+async function imageDataUrl(file) {
+  const declaredType = String(file?.type || "").toLowerCase();
+  if (declaredType.startsWith("image/") && declaredType !== "image/heic") {
+    return fileReaderDataUrl(file);
+  }
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const detectedType = detectImageMime(bytes);
+  if (!detectedType) {
+    throw new Error("这个文件不是有效图片，请换 JPG 或 PNG 再试");
+  }
+  return fileReaderDataUrl(new Blob([bytes], { type: detectedType }));
 }
 
 function imageElement(src) {
   return new Promise((resolve, reject) => {
     const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("这张图片暂时无法识别，请换一张"));
+    const timer = window.setTimeout(() => {
+      image.onload = null;
+      image.onerror = null;
+      reject(new Error("图片加载超时，可能太大了，请换一张小一点的"));
+    }, IMAGE_LOAD_TIMEOUT_MS);
+    image.onload = () => {
+      window.clearTimeout(timer);
+      resolve(image);
+    };
+    image.onerror = () => {
+      window.clearTimeout(timer);
+      reject(new Error("这张图片暂时无法识别，建议换成 JPG 或 PNG"));
+    };
     image.src = src;
   });
 }
 
 async function compressImage(file) {
-  if (!String(file.type || "").startsWith("image/")) {
+  if (!isImageCandidate(file)) {
     throw new Error("请选择图片文件");
   }
   const source = await imageDataUrl(file);
@@ -205,9 +292,14 @@ async function compressImage(file) {
   context.fillStyle = "#fff";
   context.fillRect(0, 0, targetWidth, targetHeight);
   context.drawImage(image, 0, 0, targetWidth, targetHeight);
-  let url = canvas.toDataURL("image/jpeg", 0.86);
-  if (url.length > 3 * 1024 * 1024) {
-    url = canvas.toDataURL("image/jpeg", 0.72);
+  let url;
+  try {
+    url = canvas.toDataURL("image/jpeg", 0.86);
+    if (url.length > 3 * 1024 * 1024) {
+      url = canvas.toDataURL("image/jpeg", 0.72);
+    }
+  } catch {
+    throw new Error("浏览器无法压缩这张图片，请换成 JPG 或 PNG");
   }
   return {
     url,
@@ -556,7 +648,12 @@ export default function ShijieChat() {
       for (const file of files) compressed.push(await compressImage(file));
       setImages((current) => [...current, ...compressed].slice(0, MAX_IMAGES));
     } catch (cause) {
-      setError(cause?.message || "图片处理失败，请换一张试试");
+      const message = String(cause?.message || "");
+      setError(
+        /[\u3400-\u9fff]/.test(message)
+          ? message
+          : "图片处理失败，请换一张 JPG 或 PNG 试试",
+      );
     } finally {
       setAttachmentBusy(false);
       inputRef.current?.focus();
@@ -922,7 +1019,7 @@ export default function ShijieChat() {
                   ref={imageInputRef}
                   className="shijie-file-input"
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  accept="image/*"
                   multiple
                   onChange={chooseImages}
                   aria-label="选择图片"
