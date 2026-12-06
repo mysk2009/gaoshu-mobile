@@ -1,0 +1,800 @@
+.shijie-entry {
+  position: fixed;
+  right: 16px;
+  bottom: calc(var(--gs-mobile-dock-height, 69px) + 14px);
+  z-index: 68;
+  display: inline-flex;
+  min-height: 48px;
+  padding: 5px 14px 5px 6px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, .86);
+  border-radius: 999px;
+  color: #40517e;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 16px 38px -22px rgba(31, 47, 89, .72);
+  font: inherit;
+  cursor: pointer;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+html.shijie-chat-open {
+  scrollbar-gutter: auto !important;
+}
+
+.shijie-entry:active {
+  transform: scale(.97);
+}
+
+.shijie-entry-orb {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 17px;
+  background: linear-gradient(145deg, #7b83ee, #55a7dd);
+  box-shadow: 0 10px 20px -12px rgba(84, 104, 218, .9);
+}
+
+.shijie-entry-copy {
+  display: grid;
+  min-width: 0;
+  gap: 0;
+  text-align: left;
+}
+
+.shijie-entry-copy strong {
+  font-size: 13px;
+  line-height: 1.25;
+  letter-spacing: .04em;
+}
+
+.shijie-entry-copy small {
+  color: #7c859c;
+  font-size: 9.5px;
+  line-height: 1.25;
+}
+
+.shijie-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: flex;
+  overflow: hidden;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(23, 32, 54, .36);
+  animation: shijie-fade .18s ease-out both;
+}
+
+.shijie-panel {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0;
+  overflow: hidden;
+  background: #f8f9fc;
+  box-shadow: 0 30px 80px -34px rgba(22, 34, 66, .52);
+  animation: shijie-rise .24s cubic-bezier(.22, .61, .36, 1) both;
+}
+
+:root body .shijie-panel.shijie-panel {
+  padding: 0 !important;
+}
+
+.shijie-panel-inner {
+  display: grid;
+  width: min(900px, 100%);
+  max-width: 100%;
+  height: 100%;
+  margin: 0 auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  background:
+    radial-gradient(620px 250px at 92% -12%, rgba(135, 145, 244, .2), transparent 72%),
+    radial-gradient(400px 240px at 0% 100%, rgba(79, 182, 203, .13), transparent 72%),
+    #fbfbfd;
+}
+
+.shijie-header {
+  display: flex;
+  padding:
+    max(14px, env(safe-area-inset-top))
+    max(15px, env(safe-area-inset-right))
+    12px
+    max(16px, env(safe-area-inset-left));
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-bottom: 1px solid rgba(31, 58, 95, .075);
+}
+
+.shijie-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+}
+
+.shijie-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 14px;
+  color: #fff;
+  font-size: 18px;
+  background: linear-gradient(145deg, #7b83ee, #55a7dd);
+  box-shadow: 0 12px 22px -14px rgba(84, 104, 218, .9);
+}
+
+.shijie-brand h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1.2;
+  letter-spacing: .03em;
+}
+
+.shijie-brand p {
+  display: flex;
+  margin: 4px 0 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.shijie-brand p span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #3eb486;
+  box-shadow: 0 0 0 3px rgba(62, 180, 134, .12);
+}
+
+.shijie-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.shijie-header-actions button {
+  min-height: 36px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ink-3);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.shijie-header-actions button:hover:not(:disabled) {
+  color: var(--accent-deep);
+  background: rgba(43, 91, 132, .06);
+}
+
+.shijie-header-actions button:disabled {
+  opacity: .36;
+  cursor: default;
+}
+
+.shijie-header-actions .shijie-close {
+  display: grid;
+  width: 36px;
+  padding: 0;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ink-2);
+  font-size: 23px;
+  line-height: 1;
+  background: rgba(41, 57, 86, .06);
+}
+
+.shijie-context {
+  display: flex;
+  padding: 7px max(16px, env(safe-area-inset-right)) 7px max(16px, env(safe-area-inset-left));
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-3);
+  font-size: 10.5px;
+  line-height: 1.4;
+  background: rgba(255, 255, 255, .42);
+}
+
+.shijie-web-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 3px 9px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(86, 100, 166, .16);
+  border-radius: 999px;
+  color: var(--ink-3);
+  background: rgba(255, 255, 255, .84);
+  font: inherit;
+  cursor: pointer;
+}
+
+.shijie-web-switch i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a0a8b9;
+}
+
+.shijie-web-switch.is-on {
+  border-color: rgba(82, 111, 208, .34);
+  color: var(--accent-deep);
+  background: var(--accent-wk);
+}
+
+.shijie-web-switch.is-on i {
+  background: #3eb486;
+  box-shadow: 0 0 0 3px rgba(62, 180, 134, .12);
+}
+
+.shijie-web-switch:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.shijie-messages {
+  min-height: 0;
+  padding: 14px max(14px, env(safe-area-inset-right)) 18px max(14px, env(safe-area-inset-left));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.shijie-day {
+  width: max-content;
+  margin: 0 auto 14px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--ink-3);
+  background: rgba(41, 57, 86, .055);
+  font-size: 10px;
+}
+
+.shijie-message {
+  display: flex;
+  margin-bottom: 13px;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.shijie-message-user {
+  justify-content: flex-end;
+}
+
+.shijie-message-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin-top: 1px;
+  place-items: center;
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(145deg, #8189ef, #5aacd9);
+  font-size: 12px;
+}
+
+.shijie-bubble {
+  max-width: min(82%, 700px);
+  padding: 10px 12px;
+  border: 1px solid rgba(31, 58, 95, .07);
+  border-radius: 6px 17px 17px 17px;
+  color: var(--ink-2);
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 10px 22px -20px rgba(24, 42, 66, .44);
+  font-size: 13.5px;
+  line-height: 1.74;
+  overflow-wrap: anywhere;
+}
+
+.shijie-message-user .shijie-bubble {
+  border-color: rgba(84, 104, 218, .12);
+  border-radius: 17px 6px 17px 17px;
+  color: #fff;
+  background: linear-gradient(135deg, #6877d9, #518fc3);
+}
+
+.shijie-user-text {
+  display: block;
+  white-space: pre-wrap;
+}
+
+.shijie-message-images {
+  display: grid;
+  margin-bottom: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.shijie-message-images:only-child {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.shijie-image-thumb {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .52);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .12);
+  cursor: zoom-in;
+}
+
+.shijie-image-thumb img {
+  display: block;
+  width: 100%;
+  max-height: 230px;
+  object-fit: contain;
+  background: #fff;
+}
+
+.shijie-document-chip {
+  display: flex;
+  margin-bottom: 8px;
+  padding: 8px 9px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, .34);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, .15);
+}
+
+.shijie-document-chip > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.shijie-document-chip strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shijie-document-chip small {
+  color: rgba(255, 255, 255, .78);
+  font-size: 10px;
+}
+
+.shijie-bubble .md-body {
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.shijie-bubble .md-body p {
+  margin: 0 0 8px;
+}
+
+.shijie-bubble .md-body p:last-child {
+  margin-bottom: 0;
+}
+
+.shijie-bubble .md-body ul,
+.shijie-bubble .md-body ol {
+  margin: 5px 0 8px;
+  padding-left: 20px;
+}
+
+.shijie-bubble .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.shijie-suggestions {
+  display: flex;
+  margin: 2px 0 8px 36px;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.shijie-suggestions button {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid rgba(86, 100, 166, .14);
+  border-radius: 999px;
+  color: #58658f;
+  background: rgba(255, 255, 255, .76);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.shijie-suggestions button:hover {
+  border-color: rgba(86, 100, 166, .3);
+  background: #fff;
+}
+
+.shijie-typing {
+  display: flex;
+  min-height: 42px;
+  padding: 0 13px;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(31, 58, 95, .07);
+  border-radius: 6px 17px 17px 17px;
+  background: rgba(255, 255, 255, .94);
+}
+
+.shijie-typing > span {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #8c97ad;
+  animation: shijie-pulse 1s ease-in-out infinite;
+}
+
+.shijie-typing > span:nth-child(2) { animation-delay: .14s; }
+.shijie-typing > span:nth-child(3) { animation-delay: .28s; }
+
+.shijie-typing em {
+  margin-left: 5px;
+  color: var(--ink-3);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.shijie-error {
+  display: flex;
+  margin: 10px 0 4px;
+  padding: 10px 11px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid rgba(164, 68, 59, .18);
+  border-radius: 12px;
+  color: #8b4640;
+  background: rgba(255, 245, 244, .94);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.shijie-error button {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 4px 9px;
+  border: 1px solid rgba(164, 68, 59, .24);
+  border-radius: 9px;
+  color: #8b4640;
+  background: #fff;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.shijie-composer {
+  display: grid;
+  padding:
+    10px
+    max(12px, env(safe-area-inset-right))
+    max(22px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  gap: 8px;
+  border-top: 1px solid rgba(31, 58, 95, .09);
+  background: rgba(255, 255, 255, .82);
+  backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
+}
+
+.shijie-file-input {
+  display: none;
+}
+
+.shijie-pending {
+  display: flex;
+  min-width: 0;
+  padding: 1px 1px 2px;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.shijie-pending-image {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.shijie-pending-image img {
+  display: block;
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgba(31, 58, 95, .12);
+  border-radius: 10px;
+  object-fit: cover;
+  background: #fff;
+}
+
+.shijie-pending-image > button,
+.shijie-pending-document > button {
+  display: grid;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid rgba(31, 58, 95, .13);
+  border-radius: 50%;
+  color: var(--ink-2);
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.shijie-pending-image > button {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+}
+
+.shijie-pending-document {
+  display: flex;
+  flex: 0 0 auto;
+  max-width: 260px;
+  padding: 6px 7px 6px 9px;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(31, 58, 95, .11);
+  border-radius: 11px;
+  color: var(--ink-2);
+  background: rgba(255, 255, 255, .9);
+}
+
+.shijie-pending-document > span:nth-child(2) {
+  display: grid;
+  min-width: 0;
+}
+
+.shijie-pending-document strong {
+  overflow: hidden;
+  max-width: 165px;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shijie-pending-document small,
+.shijie-attachment-status {
+  color: var(--ink-3);
+  font-size: 9.5px;
+}
+
+.shijie-attachment-status {
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+
+.shijie-composer-row {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  gap: 7px;
+}
+
+.shijie-attach-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+}
+
+.shijie-attach-actions button {
+  display: inline-flex;
+  min-width: 42px;
+  height: 44px;
+  padding: 0 7px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--ink-3);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.shijie-attach-actions button:hover:not(:disabled) {
+  border-color: rgba(86, 100, 166, .14);
+  color: var(--accent-deep);
+  background: rgba(255, 255, 255, .88);
+}
+
+.shijie-attach-actions button:disabled {
+  opacity: .38;
+  cursor: default;
+}
+
+.shijie-composer textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 126px;
+  padding: 11px 12px;
+  border: 1px solid rgba(31, 58, 95, .13);
+  border-radius: 15px;
+  outline: none;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: none;
+}
+
+.shijie-composer textarea:focus {
+  border-color: rgba(85, 111, 205, .44);
+  box-shadow: 0 0 0 3px rgba(85, 111, 205, .09);
+}
+
+.shijie-send {
+  flex: 0 0 auto;
+  min-width: 62px;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  color: #fff;
+  background: linear-gradient(135deg, #6675d8, #4a92c4);
+  box-shadow: 0 12px 22px -16px rgba(66, 90, 185, .8);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.shijie-send:disabled {
+  opacity: .46;
+  cursor: default;
+}
+
+.shijie-composer-hint {
+  display: block;
+  color: var(--ink-3);
+  font-size: 9.5px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.shijie-image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1600;
+  display: grid;
+  padding: 42px 12px;
+  place-items: center;
+  background: rgba(14, 20, 33, .86);
+  cursor: zoom-out;
+}
+
+.shijie-image-lightbox img {
+  display: block;
+  max-width: min(1180px, 96vw);
+  max-height: calc(100dvh - 84px);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 30px 90px -30px rgba(0, 0, 0, .66);
+}
+
+.shijie-image-lightbox > button {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, .24);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255, 255, 255, .13);
+  font: inherit;
+  font-size: 25px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@keyframes shijie-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes shijie-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shijie-pulse {
+  0%, 80%, 100% { opacity: .35; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-2px); }
+}
+
+@media (min-width: 821px) {
+  .shijie-entry {
+    right: 24px;
+    bottom: 24px;
+  }
+
+  .shijie-panel-inner {
+    border-right: 1px solid rgba(31, 58, 95, .08);
+    border-left: 1px solid rgba(31, 58, 95, .08);
+  }
+
+  .shijie-header {
+    padding-right: 22px;
+    padding-left: 22px;
+  }
+
+  .shijie-context,
+  .shijie-messages {
+    padding-right: 22px;
+    padding-left: 22px;
+  }
+
+  .shijie-composer {
+    padding-right: 22px;
+    padding-left: 22px;
+  }
+}
+
+@media (max-width: 430px) {
+  .shijie-entry-copy small {
+    display: none;
+  }
+
+  .shijie-entry {
+    min-height: 46px;
+    padding-right: 12px;
+  }
+
+  .shijie-attach-actions button {
+    min-width: 38px;
+    padding: 0 5px;
+  }
+
+  .shijie-attach-label {
+    display: none;
+  }
+
+  .shijie-send {
+    min-width: 58px;
+    padding: 0 10px;
+  }
+
+  .shijie-bubble {
+    max-width: calc(100vw - 66px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shijie-backdrop,
+  .shijie-panel,
+  .shijie-typing > span {
+    animation: none;
+  }
+}

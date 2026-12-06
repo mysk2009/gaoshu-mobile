@@ -10,6 +10,7 @@ import { submitToTeacher } from "../lib/qbankSubmit";
 import { navWithTransition } from "../lib/transition";
 import { ROLE, roleLabel, roleOf } from "../lib/roles";
 import Modal from "../components/Modal";
+import ShijieChat from "../components/ShijieChat";
 
 const STUDENT_ACTIONS = [
   {
@@ -315,7 +316,8 @@ export default function Workbench() {
   const qbankUpdateGlobalCount = Number(qbankUpdate?.info?.globalCount || 0);
 
   return (
-    <div className={`container wb-page wb-role-${role}`} data-role={role}>
+    <>
+      <div className={`container wb-page wb-role-${role}`} data-role={role}>
       <section className="wb-app-hero">
         <svg className="wb-hero-art" viewBox="0 0 220 220" fill="none" aria-hidden="true">
           <circle cx="145" cy="82" r="65" stroke="currentColor" strokeWidth="1" opacity=".5" />
@@ -504,6 +506,8 @@ export default function Workbench() {
           </div>
         </Modal>
       )}
-    </div>
+      </div>
+      <ShijieChat />
+    </>
   );
 }

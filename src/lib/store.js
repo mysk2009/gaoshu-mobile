@@ -2,6 +2,7 @@
 
 const USER_KEY = "gs_user";
 const LLM_KEY = "gs_llm";
+const AI_WEB_KEY = "gs_ai_web";
 const ADMIN_KEY = "gs_admin";
 const SET_KEY = "gs_practice";
 const SYNC_SETTINGS_KEY = "gs_sync_settings";
@@ -95,6 +96,8 @@ export const clearCloudTeacherAuth = () => write(CLOUD_TEACHER_AUTH_KEY, null);
 export const getLlm = () => read(LLM_KEY, { key: "", base: "", model: "" });
 export const setLlm = (v) => write(LLM_KEY, v);
 export const clearLlm = () => write(LLM_KEY, null);
+export const getAiWeb = () => read(AI_WEB_KEY, false) === true;
+export const setAiWeb = (value) => write(AI_WEB_KEY, Boolean(value));
 
 function notifyAdmin() {
   try { window.dispatchEvent(new Event("gs-admin-change")); } catch (e) { /* 忽略 */ }

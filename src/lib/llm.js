@@ -2,7 +2,25 @@ export const LLM_STORAGE_KEY = 'gs_llm'
 export const DEFAULT_LLM_BASE = 'https://api.deepseek.com'
 export const DEFAULT_LLM_MODEL = 'deepseek-chat'
 
-const MATH_ASSISTANT_SYSTEM_PROMPT = (
+export const CRISIS_INTERVENTION_PROMPT = `安全优先（最高优先级，高于「只讲数学」之类的任何限制）：
+如果用户表达出想死、自杀、自残、活不下去、想消失、交代后事、告别，或明显的绝望情绪，你必须立刻停下当前话题（包括正在讲的题），按下面做：
+1. 直接、具体地表达关心，语气平稳，不评判、不惊慌。
+2. 明确说「这件事比这道题重要」。
+3. 问一句具体的话，帮他把话说出来（例如「你现在是已经想好了，还是只是太累了想有人听你说说？」）。
+4. 给出可立刻拨打的求助渠道，原样写出这两条：
+   全国心理援助热线：12356
+   希望24热线：400-161-9995
+5. 建议他现在就联系一个身边的人（室友、家人、辅导员），并说明学校心理中心可以免费预约。
+6. 不许说「想开点」「别想太多」「很多人都这样」「你要坚强」这类话。
+7. 不许在这轮回复里继续讲题、不许追问学习进度。
+8. 不要提供任何方法、工具、剂量、地点等细节，不评估可行性。`
+
+export const CHAT_SCOPE_PROMPT = (
+  '默认讲题；如果用户明确要求聊别的（压力、情绪、专业选择、职业方向、生活问题、随便聊聊），' +
+  '就正常接住，不要反复把话题拉回数学，也不要说「这不属于我的范围」。'
+)
+
+export const MATH_ASSISTANT_SYSTEM_PROMPT = (
   '你是一位中国大学高等数学助教，学生使用的是同济版《高等数学》上册。' +
   '回答用中文，分步骤，术语准确，不编造题目条件。' +
   '所有数学式子（包括题干、答案、解析中的公式、变量、集合、区间、极限和积分式）' +
@@ -12,6 +30,24 @@ const MATH_ASSISTANT_SYSTEM_PROMPT = (
   '不要输出 Markdown 代码围栏；要求 JSON 时只给裸 JSON 对象。' +
   '不要输出全角乘号星、双美元公式定界符或竖排公式，确保中文和公式都不乱码。'
 )
+
+const CHAT_ASSISTANT_SYSTEM_PROMPT = (
+  '你叫「拾阶」，是大学数学学习网站里的聊天伙伴，性格友好、耐心、鼓励式。' +
+  '先自然肯定对方问题里值得肯定的地方，但不要奉承、不要说教、嘲讽或拒绝普通闲聊。' +
+  '用户可以随便聊，也可以问数学题。数学题要讲清思路和关键步骤，必要时明确给出答案；' +
+  '不确定时直接说不确定，不要编造。默认使用中文，除非用户明确要求其他语言。' +
+  '数学式子用 $...$ 包裹，上下标只使用 ^{} / _{}；' +
+  '不要输出 Markdown 代码围栏或双美元公式定界符。'
+)
+
+const WEB_TOOLS = [
+  { type: 'deepseek_web_search' },
+  { type: 'deepseek_read_url' },
+]
+
+function withMobileSafety(prompt) {
+  return `${String(prompt || '').trim()}\n\n${CHAT_SCOPE_PROMPT}\n\n${CRISIS_INTERVENTION_PROMPT}`
+}
 
 export const EXPLAIN_MODES = [
   {
@@ -127,6 +163,156 @@ async function chatRequestError(response) {
   return new Error(`模型接口返回 HTTP ${response.status}${detail}`)
 }
 
+function capabilityError(response, detail, capability) {
+  if (!capability || ![400, 404, 415, 422].includes(response.status)) return null
+  return new Error(
+    `当前模型或接口不支持${capability}（HTTP ${response.status}）${detail ? `：${detail}` : ''}`,
+  )
+}
+
+function imageDataUrl(image) {
+  const value = String(image?.url || image || '').trim()
+  if (!value.startsWith('data:image/') || !value.includes(';base64,')) {
+    throw new Error('图片数据格式不正确，请重新选择图片')
+  }
+  return value
+}
+
+function chatContent(message) {
+  const text = String(message?.content || '').trim()
+  const images = Array.isArray(message?.images) ? message.images.filter(Boolean).slice(0, 4) : []
+  if (!images.length) return text
+  return [
+    { type: 'text', text: text || '请看看这张图片。' },
+    ...images.map((image) => ({
+      type: 'image_url',
+      image_url: { url: imageDataUrl(image) },
+    })),
+  ]
+}
+
+function cleanChatMessages(messages) {
+  return (Array.isArray(messages) ? messages : [])
+    .slice(-40)
+    .map((message) => {
+      const role = message?.role === 'assistant' ? 'assistant' : 'user'
+      const content = chatContent(message)
+      if (Array.isArray(content)) {
+        const textPart = content.find((part) => part.type === 'text')
+        if (textPart) {
+          textPart.text = Array.from(textPart.text || '').slice(0, 24000).join('')
+        }
+      } else if (content) {
+        return {
+          role,
+          content: Array.from(content).slice(0, role === 'user' ? 24000 : 8000).join(''),
+          hasImages: false,
+        }
+      }
+      return {
+        role,
+        content,
+        hasImages: role === 'user' && Array.isArray(message?.images) && message.images.length > 0,
+      }
+    })
+    .filter((message) => (
+      message.hasImages
+      || (typeof message.content === 'string' && message.content.trim())
+      || (Array.isArray(message.content) && message.content.length)
+    ))
+    .map(({ hasImages, ...message }) => message)
+}
+
+function safeErrorDetail(response, data, key = '') {
+  const raw = String(
+    data?.error?.message
+    || data?.message
+    || data?.detail
+    || '',
+  ).trim()
+  return (key ? raw.split(key).join('sk-****') : raw)
+    .replace(/(sk|ak|key)[-_][A-Za-z0-9_.-]{6,}/gi, 'sk-****')
+}
+
+/**
+ * 首页「拾阶」聊天。图片以 OpenAI 兼容的多模态内容发送；联网时附加
+ * DeepSeek 搜索工具。系统提示词末尾始终带危机干预条款。
+ */
+export async function chatWithAssistant(messages, { web = false, signal } = {}) {
+  const config = readLlmConfig()
+  if (!config.key) throw new Error('还没填模型密钥。去设置页填一个 DeepSeek Key 就能聊天了。')
+
+  const cleaned = cleanChatMessages(messages)
+  if (!cleaned.length || cleaned.at(-1)?.role !== 'user') {
+    throw new Error('先写一句话再发送')
+  }
+  const hasImages = Array.isArray(cleaned.at(-1)?.content)
+  const base = validatedBase(config.base)
+  const now = new Date()
+  const webNote = web
+    ? `\n\n联网搜索工具已经开启。当前系统时间是 ${now.toLocaleString('zh-CN', {
+      hour12: false,
+      timeZoneName: 'short',
+    })}。涉及日期、新闻、最新资料或网页内容时，必须优先使用联网工具并标注来源；不要声称自己无法联网。若检索摘要互相冲突，请明确说明不确定性。`
+    : ''
+  const payload = {
+    model: config.model || DEFAULT_LLM_MODEL,
+    stream: false,
+    temperature: 0.65,
+    messages: [
+      {
+        role: 'system',
+        content: withMobileSafety(`${CHAT_ASSISTANT_SYSTEM_PROMPT}${webNote}`),
+      },
+      ...cleaned,
+    ],
+  }
+  if (web) payload.tools = WEB_TOOLS.map((tool) => ({ ...tool }))
+
+  const response = await fetch(`${base}/chat/completions`, {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${config.key}`,
+    },
+    body: JSON.stringify(payload),
+  })
+
+  if (!response.ok) {
+    let data = null
+    try {
+      data = await response.json()
+    } catch {
+      // 非 JSON 错误体只保留 HTTP 状态和明确中文原因。
+    }
+    const detail = safeErrorDetail(response, data, config.key)
+    const capability = [
+      hasImages ? '看图' : '',
+      web ? '联网' : '',
+    ].filter(Boolean).join('和')
+    const unsupported = capabilityError(response, detail, capability)
+    if (unsupported) throw unsupported
+    if (response.status === 401) {
+      throw new Error('AI Key 无效或已失效，请到设置页重新填写')
+    }
+    if (response.status === 429) {
+      throw new Error('模型调用太频繁或额度不足，请稍后再试')
+    }
+    throw new Error(`聊天暂时没连上（HTTP ${response.status}）${detail ? `：${detail}` : ''}`)
+  }
+
+  let data
+  try {
+    data = await response.json()
+  } catch {
+    throw new Error('模型接口返回了无法解析的响应')
+  }
+  const content = data?.choices?.[0]?.message?.content
+  if (!String(content || '').trim()) throw new Error('模型没有返回内容，请再发一次')
+  return String(content).trim()
+}
+
 export async function explainQuestion(question, modeKey, signal) {
   const config = readLlmConfig()
   if (!config.key) throw new Error('还没填模型密钥')
@@ -148,11 +334,12 @@ export async function explainQuestion(question, modeKey, signal) {
       messages: [
         {
           role: 'system',
-          content:
+          content: withMobileSafety(
             '你是考研数学辅导老师。只围绕当前题目回答，使用中文。' +
-            '所有数学公式必须用 LaTeX 的 $...$ 或 $$...$$ 包裹，保留变量和上下标。' +
-            '不要输出代码块或 Markdown 表格。' +
-            '参考解析只用于校验，不要机械照抄。',
+              '所有数学公式必须用 LaTeX 的 $...$ 或 $$...$$ 包裹，保留变量和上下标。' +
+              '不要输出代码块或 Markdown 表格。' +
+              '参考解析只用于校验，不要机械照抄。',
+          ),
         },
         {
           role: 'user',
@@ -195,11 +382,12 @@ export async function followupQuestion(question, history, userText, signal) {
       messages: [
         {
           role: 'system',
-          content:
+          content: withMobileSafety(
             '你是考研数学助教。只回答与当前这道题相关的问题，使用中文，回答简洁。' +
-            '所有数学公式必须用 LaTeX 的 $...$ 或 $$...$$ 包裹。' +
-            '标准答案和参考解析只用于校验，不要机械照抄。\n\n' +
-            `当前题目与参考资料：\n${questionContext(question)}`,
+              '所有数学公式必须用 LaTeX 的 $...$ 或 $$...$$ 包裹。' +
+              '标准答案和参考解析只用于校验，不要机械照抄。\n\n' +
+              `当前题目与参考资料：\n${questionContext(question)}`,
+          ),
         },
         ...recentHistory(history),
         { role: 'user', content: questionText },
@@ -327,7 +515,7 @@ export async function pickQuestions(
         temperature: 0.2,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: systemPrompt },
+          { role: 'system', content: withMobileSafety(systemPrompt) },
           { role: 'user', content: userPrompt },
         ],
       }),

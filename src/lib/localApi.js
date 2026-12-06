@@ -23,6 +23,8 @@ import {
   userHalfLifeDays,
 } from "./recommend.js";
 import {
+  CRISIS_INTERVENTION_PROMPT,
+  CHAT_SCOPE_PROMPT,
   explainQuestion,
   followupQuestion,
   pickQuestions,
@@ -1387,7 +1389,7 @@ async function localRequest(path, options = {}) {
           messages: [
             {
               role: "system",
-              content:
+              content: (
                 "你是一位中国大学高等数学助教，学生使用的是同济版《高等数学》上册。" +
                 "回答用中文，分步骤，术语准确，不编造题目条件。" +
                 "所有数学式子（包括题干、答案、解析中的公式、变量、集合、区间、极限和积分式）" +
@@ -1395,7 +1397,10 @@ async function localRequest(path, options = {}) {
                 "公式编号不要用 \\tag；行内公式里不许写编号，需要编号时在文字里写「式(1)」。" +
                 "填空横线统一写成「（　）」，不要输出下划线占位。" +
                 "不要输出 Markdown 代码围栏；要求 JSON 时只给裸 JSON 对象。" +
-                "不要输出全角乘号星、双美元公式定界符或竖排公式，确保中文和公式都不乱码。",
+                "不要输出全角乘号星、双美元公式定界符或竖排公式，确保中文和公式都不乱码。" +
+                "\n\n" + CHAT_SCOPE_PROMPT +
+                "\n\n" + CRISIS_INTERVENTION_PROMPT
+              ),
             },
             { role: "user", content: prompt },
           ],
