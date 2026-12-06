@@ -22,6 +22,13 @@ const EMPTY_SETTINGS = {
   images: [],
 };
 
+function traceImport(step, detail = {}) {
+  if (!globalThis.__GAOSHU_QA_TRACE__) return;
+  console.info(
+    `[background-import] ${step} ${JSON.stringify({ at: performance.now(), ...detail })}`,
+  );
+}
+
 function formatMegabytes(bytes) {
   return (Number(bytes || 0) / (1024 * 1024)).toFixed(1);
 }
@@ -48,6 +55,7 @@ export default function BackgroundSettings({ open, onClose, toast }) {
 
   const refresh = useCallback(async () => {
     const loadId = ++loadSequence.current;
+    setLoading(true);
     try {
       const [images, config] = await Promise.all([listBackgrounds(), getConfig()]);
       if (loadId !== loadSequence.current) {
@@ -57,13 +65,13 @@ export default function BackgroundSettings({ open, onClose, toast }) {
       const previousImages = imagesRef.current;
       imagesRef.current = images;
       setSettings({ ...config, images });
-      setLoading(false);
       revokeBackgroundUrls(previousImages);
     } catch (error) {
       if (loadId === loadSequence.current) {
-        setLoading(false);
         toast?.(error.message || "背景图读取失败");
       }
+    } finally {
+      if (loadId === loadSequence.current) setLoading(false);
     }
   }, [toast]);
 
@@ -99,18 +107,42 @@ export default function BackgroundSettings({ open, onClose, toast }) {
 
   const importImages = async (files) => {
     const picked = Array.from(files || []);
-    if (!picked.length || busy || loading) return;
+    traceImport("importImages:start", {
+      count: picked.length,
+      files: picked.map((file) => ({
+        name: file.name,
+        size: file.size,
+        type: file.type,
+      })),
+    });
+    if (!picked.length) {
+      toast?.("没读到文件，请重新选择图片");
+      traceImport("importImages:empty");
+      return;
+    }
+    if (loading) {
+      toast?.("背景图还在读取中，请稍等");
+      traceImport("importImages:loading");
+      return;
+    }
+    if (busy) {
+      toast?.("正在处理上一批图片，请稍等");
+      traceImport("importImages:busy");
+      return;
+    }
     const imageFiles = picked.filter((file) => (
       String(file.type || "").startsWith("image/")
       || /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(file.name || "")
     ));
     if (!imageFiles.length) {
       toast?.("只能选择图片");
+      traceImport("importImages:not-image");
       return;
     }
     if (imageFiles.length < picked.length) toast?.("已忽略非图片文件");
     if (settings.images.length >= MAX_CUSTOM_BACKGROUNDS) {
       toast?.("最多 40 张");
+      traceImport("importImages:count-limit", { current: settings.images.length });
       return;
     }
 
@@ -127,26 +159,52 @@ export default function BackgroundSettings({ open, onClose, toast }) {
           break;
         }
         setProgress(`正在压缩 ${index + 1}/${imageFiles.length}…`);
+        traceImport("importImages:compress-start", {
+          index: index + 1,
+          count: imageFiles.length,
+          name: imageFiles[index].name,
+        });
         try {
           const result = await addBackground(imageFiles[index]);
           if (result.ok) {
             succeeded += 1;
+            traceImport("importImages:compress-done", {
+              index: index + 1,
+              name: result.image?.name,
+              width: result.image?.width,
+              height: result.image?.height,
+            });
             continue;
           }
           failed += 1;
+          traceImport("importImages:add-failed", {
+            index: index + 1,
+            reason: result.reason || "保存失败",
+          });
           if (result.reason && !reasons.includes(result.reason)) reasons.push(result.reason);
           failureDetails.push(`${imageFiles[index].name || "图片"}：${result.reason || "保存失败"}`);
           if (result.reason === "最多 40 张") stoppedForCount = true;
         } catch (error) {
           failed += 1;
           const reason = error.message || "保存失败";
+          traceImport("importImages:catch", {
+            index: index + 1,
+            message: error.message || String(error),
+            stack: error.stack || "",
+          });
           if (!reasons.includes(reason)) reasons.push(reason);
           failureDetails.push(`${imageFiles[index].name || "图片"}：${reason}`);
         }
       }
 
       notifyCustomBackgroundChange();
+      traceImport("importImages:refresh-start", { succeeded, failed });
       await refresh();
+      traceImport("importImages:refresh-done", {
+        succeeded,
+        failed,
+        rendered: imagesRef.current.length,
+      });
       if (imageFiles.length === 1 && failed === 1 && succeeded === 0) {
         toast?.(reasons[0] || "图片导入失败");
       } else if (failed || imageFiles.length > 1) {
@@ -161,13 +219,20 @@ export default function BackgroundSettings({ open, onClose, toast }) {
     } finally {
       setBusy(false);
       setProgress("");
+      traceImport("importImages:finally");
     }
   };
 
   const chooseImages = async (event) => {
+    const input = event.currentTarget;
     const files = Array.from(event.target.files || []);
-    event.target.value = "";
-    await importImages(files);
+    traceImport("chooseImages:start", { count: files.length });
+    try {
+      await importImages(files);
+    } finally {
+      input.value = "";
+      traceImport("chooseImages:finally");
+    }
   };
 
   const removeImage = async (id) => {
@@ -262,14 +327,6 @@ export default function BackgroundSettings({ open, onClose, toast }) {
               multiple
               disabled={busy || loading}
               onChange={chooseImages}
-              style={{
-                position: "absolute",
-                width: 0,
-                height: 0,
-                overflow: "hidden",
-                opacity: 0,
-                pointerEvents: "none",
-              }}
             />
           </label>
           <span className="background-count">

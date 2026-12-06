@@ -46,6 +46,13 @@ const SUGGESTIONS = [
   "专业以后能干什么",
 ];
 
+function traceAttachment(step, detail = {}) {
+  if (!globalThis.__GAOSHU_QA_TRACE__) return;
+  console.info(
+    `[shijie-attachment] ${step} ${JSON.stringify({ at: performance.now(), ...detail })}`,
+  );
+}
+
 function showVisionModelDialog(model) {
   document.querySelector("[data-vision-model-dialog]")?.remove();
   const layer = document.createElement("div");
@@ -507,7 +514,10 @@ export default function ShijieChat() {
     document.documentElement.classList.add("shijie-chat-open");
     document.body.style.overflow = "hidden";
     document.documentElement.style.overflow = "hidden";
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 80);
+    const timer = window.setTimeout(
+      () => inputRef.current?.focus({ preventScroll: true }),
+      80,
+    );
     const onKey = (event) => {
       if (event.key === "Escape") {
         if (previewImage) setPreviewImage(null);
@@ -551,7 +561,7 @@ export default function ShijieChat() {
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [open, activeSessionId, messages, sending, error]);
+  }, [open, activeSessionId]);
 
   const resetComposer = () => {
     setInput("");
@@ -585,7 +595,6 @@ export default function ShijieChat() {
       notice: "",
     }));
     resetComposer();
-    inputRef.current?.focus();
   };
 
   const createNewSession = () => {
@@ -604,7 +613,6 @@ export default function ShijieChat() {
     if (merged.length > MAX_SESSIONS) {
       showToast(`对话已达 ${MAX_SESSIONS} 个上限，已自动删除最旧对话`);
     }
-    window.setTimeout(() => inputRef.current?.focus(), 0);
   };
 
   const switchSession = (id) => {
@@ -613,7 +621,6 @@ export default function ShijieChat() {
     resetComposer();
     setSessionsOpen(false);
     setRenamingId("");
-    window.setTimeout(() => inputRef.current?.focus(), 0);
   };
 
   const startRename = (session) => {
@@ -679,21 +686,65 @@ export default function ShijieChat() {
   };
 
   const chooseImages = async (event) => {
+    const input = event.currentTarget;
     const files = Array.from(event.target.files || []);
-    event.target.value = "";
-    if (!files.length || attachmentBusy) return;
+    traceAttachment("chooseImages:start", {
+      count: files.length,
+      files: files.map((file) => ({
+        name: file.name,
+        size: file.size,
+        type: file.type,
+      })),
+    });
+    if (!files.length) {
+      input.value = "";
+      setError("没读到文件，请重新选择图片");
+      traceAttachment("chooseImages:empty");
+      return;
+    }
+    if (attachmentBusy) {
+      input.value = "";
+      setError("正在处理上一个附件，请稍等");
+      traceAttachment("chooseImages:busy");
+      return;
+    }
     if (images.length + files.length > MAX_IMAGES) {
+      input.value = "";
       setError(`一次最多发送 ${MAX_IMAGES} 张图片`);
+      traceAttachment("chooseImages:count-limit", { current: images.length });
+      return;
+    }
+    if (!files.every(isImageCandidate)) {
+      input.value = "";
+      setError("只能选择图片，请重新选择 JPG 或 PNG");
+      traceAttachment("chooseImages:not-image");
       return;
     }
     setAttachmentBusy(true);
     setError("");
     try {
       const compressed = [];
-      for (const file of files) compressed.push(await compressImage(file));
+      for (const file of files) {
+        traceAttachment("chooseImages:compress-start", { name: file.name });
+        const image = await compressImage(file);
+        compressed.push(image);
+        traceAttachment("chooseImages:compress-done", {
+          name: image.name,
+          width: image.width,
+          height: image.height,
+        });
+      }
       setImages((current) => [...current, ...compressed].slice(0, MAX_IMAGES));
+      traceAttachment("chooseImages:state-ready", {
+        added: compressed.length,
+        next: Math.min(MAX_IMAGES, images.length + compressed.length),
+      });
     } catch (cause) {
       const message = String(cause?.message || "");
+      traceAttachment("chooseImages:catch", {
+        message: cause?.message || String(cause),
+        stack: cause?.stack || "",
+      });
       setError(
         /[\u3400-\u9fff]/.test(message)
           ? message
@@ -701,14 +752,24 @@ export default function ShijieChat() {
       );
     } finally {
       setAttachmentBusy(false);
-      inputRef.current?.focus();
+      input.value = "";
+      traceAttachment("chooseImages:finally");
     }
   };
 
   const chooseDocument = async (event) => {
+    const input = event.currentTarget;
     const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || attachmentBusy) return;
+    if (!file) {
+      input.value = "";
+      setError("没读到文件，请重新选择文档");
+      return;
+    }
+    if (attachmentBusy) {
+      input.value = "";
+      setError("正在处理上一个附件，请稍等");
+      return;
+    }
     setAttachmentBusy(true);
     setError("");
     try {
@@ -717,7 +778,7 @@ export default function ShijieChat() {
       setError(`文档读取失败：${cause?.message || "请换一份试试"}`);
     } finally {
       setAttachmentBusy(false);
-      inputRef.current?.focus();
+      input.value = "";
     }
   };
 
@@ -739,6 +800,7 @@ export default function ShijieChat() {
       ? (images.length ? "请看看我发的图片，再读一下这份文档。" : "请读一下这份文档。")
       : "请看看这张图片。";
     const userText = text || fallbackText;
+    inputRef.current?.blur();
     const next = keepRecentMessages([
       ...messages,
       {
@@ -767,6 +829,11 @@ export default function ShijieChat() {
     }));
     resetComposer();
     setSending(true);
+    window.requestAnimationFrame(() => {
+      if (messagesRef.current) {
+        messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+      }
+    });
     try {
       const reply = await chatWithAssistant(
         requestMessages(next),
@@ -795,7 +862,6 @@ export default function ShijieChat() {
       if (thinking) showToast(`深度思考请求失败：${message}`, 4200);
     } finally {
       setSending(false);
-      window.setTimeout(() => inputRef.current?.focus(), 0);
     }
   };
 
@@ -1024,7 +1090,6 @@ export default function ShijieChat() {
                         type="button"
                         onClick={() => {
                           setInput(suggestion);
-                          inputRef.current?.focus();
                         }}
                       >
                         {suggestion}

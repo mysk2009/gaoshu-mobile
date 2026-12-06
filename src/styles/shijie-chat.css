@@ -812,11 +812,12 @@ html.shijie-chat-open {
 
 .shijie-file-input {
   position: absolute;
-  width: 0;
-  height: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   opacity: 0;
-  pointer-events: none;
+  cursor: pointer;
 }
 
 .shijie-pending {
@@ -919,10 +920,12 @@ html.shijie-chat-open {
 
 .shijie-attach-actions button,
 .shijie-attach-btn {
+  position: relative;
   display: inline-flex;
   min-width: 42px;
   height: 44px;
   padding: 0 7px;
+  overflow: hidden;
   align-items: center;
   justify-content: center;
   gap: 3px;
