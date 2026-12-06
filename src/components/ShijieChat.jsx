@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import Markdown from "./Markdown";
@@ -15,7 +15,7 @@ import {
 } from "../lib/store";
 
 const AGENT_NAME = "拾阶";
-const WELCOME = "嗨，我是拾阶。今天想随便聊聊，还是遇到哪道高数题了？";
+const WELCOME = "嗨，我是拾阶。想问什么，直接说。";
 const MAX_IMAGES = 4;
 const MAX_IMAGE_SIDE = 1280;
 const SESSIONS_KEY = "homechat.sessions.v1";
@@ -24,9 +24,9 @@ const MAX_SESSIONS = 50;
 const MAX_SESSION_MESSAGES = 200;
 const NEW_SESSION_TITLE = "新对话";
 const SUGGESTIONS = [
-  "今天有点累，陪我聊两句",
-  "帮我想想这道题从哪下手",
-  "我这个专业以后能干什么",
+  "今天有点累，陪我聊聊",
+  "这道题从哪下手",
+  "专业以后能干什么",
 ];
 
 function keepRecentMessages(messages) {
@@ -388,6 +388,24 @@ export default function ShijieChat() {
     };
   }, [open, previewImage, sessionsOpen]);
 
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const textarea = inputRef.current;
+    if (!textarea) return undefined;
+
+    const resize = () => {
+      const borderHeight = textarea.offsetHeight - textarea.clientHeight;
+      textarea.style.height = "auto";
+      const contentHeight = textarea.scrollHeight + borderHeight;
+      textarea.style.height = `${Math.min(132, Math.max(44, contentHeight))}px`;
+      textarea.style.overflowY = contentHeight > 132 ? "auto" : "hidden";
+    };
+
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [input, open]);
+
   useEffect(() => {
     if (!open) return undefined;
     const frame = window.requestAnimationFrame(() => {
@@ -694,7 +712,7 @@ export default function ShijieChat() {
                     <span className="shijie-avatar" aria-hidden="true">✦</span>
                     <div>
                       <h2 id="shijie-title">{AGENT_NAME}</h2>
-                      <p><span aria-hidden="true" />在线 · 随便聊，也能问数学</p>
+                      <p><span aria-hidden="true" />在线 · 随时聊</p>
                     </div>
                   </div>
                 </div>
@@ -830,7 +848,7 @@ export default function ShijieChat() {
               )}
 
               <div className="shijie-context">
-                <span className="shijie-context-note">对话只保存在本机，不写入账号</span>
+                <span className="shijie-context-note">只保存在本机</span>
                 <AiModeSwitches
                   thinking={thinking}
                   web={web}
@@ -987,7 +1005,7 @@ export default function ShijieChat() {
                     rows={1}
                     value={input}
                     maxLength={4000}
-                    placeholder="想聊点什么？也可以发一道数学题"
+                    placeholder="想了解什么"
                     onChange={(event) => setInput(event.target.value)}
                     onKeyDown={onKeyDown}
                     aria-label="聊天内容"
@@ -1005,7 +1023,7 @@ export default function ShijieChat() {
                   </button>
                 </div>
                 <span className="shijie-composer-hint">
-                  Enter 发送 · Shift + Enter 换行 · 图片只在本页内存中处理
+                  Enter 发送 · Shift+Enter 换行
                 </span>
               </form>
             </div>
