@@ -418,6 +418,7 @@ export default function App() {
   const [seedPollKey, setSeedPollKey] = useState(0);
   const [soundOn, setSoundOnState] = useState(isOn());
   const [donateOpen, setDonateOpen] = useState(false);
+  const [footerTeamOpen, setFooterTeamOpen] = useState(false);
   const seedDoneToastShown = useRef(false);
 
   const unlockAdmin = async (t) => {
@@ -883,6 +884,30 @@ export default function App() {
         <footer className="footer">
           <div className="footer-inner">
             <span>题目仅用于个人学习与教学 · 版权归原作者与出版方</span>
+            <div className="footer-team">
+              <div className="footer-team-line">
+                <span>开发者：牟一诚</span>
+                <span aria-hidden="true">　·　</span>
+                <button
+                  type="button"
+                  className="footer-team-toggle"
+                  aria-expanded={footerTeamOpen}
+                  aria-controls="footer-team-list"
+                  onClick={() => setFooterTeamOpen((open) => !open)}
+                >
+                  团队：…
+                </button>
+              </div>
+              {footerTeamOpen && (
+                <ul id="footer-team-list" className="footer-team-list" aria-label="团队成员">
+                  <li>牟一诚</li>
+                  <li>梁杏安</li>
+                  <li>王奎发</li>
+                  <li>段泽彬</li>
+                  <li>马轩容</li>
+                </ul>
+              )}
+            </div>
             <NavLink to="/guide">使用说明</NavLink>
             <NavLink to="/about">免责声明</NavLink>
             <NavLink
