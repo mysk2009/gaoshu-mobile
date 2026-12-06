@@ -1,3 +1,5 @@
+import { prepareImageForImport } from "./imageImport";
+
 export const CUSTOM_BACKGROUND_KEY = "gaoshu-mobile-ui.custom-backgrounds.v1";
 export const CUSTOM_BACKGROUND_EVENT = "gaoshu-mobile-background-change";
 export const CUSTOM_BACKGROUND_DB_NAME = "gaoshu-mobile-ui";
@@ -60,6 +62,13 @@ function transactionComplete(transaction) {
   });
 }
 
+function getRecordBytes(record) {
+  const storedBytes = Number(record?.bytes);
+  if (Number.isFinite(storedBytes) && storedBytes > 0) return storedBytes;
+  const blobBytes = Number(record?.blob?.size);
+  return Number.isFinite(blobBytes) && blobBytes > 0 ? blobBytes : 0;
+}
+
 function openDatabase() {
   if (databasePromise) return databasePromise;
   databasePromise = new Promise((resolve, reject) => {
@@ -94,7 +103,27 @@ async function readAllBackgroundRecords() {
   const transaction = database.transaction(CUSTOM_BACKGROUND_STORE, "readonly");
   const records = await requestResult(transaction.objectStore(CUSTOM_BACKGROUND_STORE).getAll());
   await transactionComplete(transaction);
-  return Array.isArray(records) ? records : [];
+  const normalizedRecords = Array.isArray(records) ? records : [];
+  const repairedRecords = normalizedRecords.map((record) => {
+    const storedBytes = Number(record?.bytes);
+    if (Number.isFinite(storedBytes) && storedBytes > 0) return record;
+    const blobBytes = Number(record?.blob?.size);
+    return Number.isFinite(blobBytes) && blobBytes > 0
+      ? { ...record, bytes: blobBytes }
+      : record;
+  });
+  const repaired = repairedRecords.some(
+    (record, index) => record !== normalizedRecords[index],
+  );
+  if (repaired) {
+    const writeTransaction = database.transaction(CUSTOM_BACKGROUND_STORE, "readwrite");
+    const store = writeTransaction.objectStore(CUSTOM_BACKGROUND_STORE);
+    repairedRecords.forEach((record, index) => {
+      if (record !== normalizedRecords[index]) store.put(record);
+    });
+    await transactionComplete(writeTransaction);
+  }
+  return repairedRecords;
 }
 
 function readStoredConfig() {
@@ -147,113 +176,82 @@ export async function setConfig(patch) {
   return saved;
 }
 
-function readImage(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const image = new Image();
-    const finish = (callback, value) => {
-      URL.revokeObjectURL(url);
-      image.onload = null;
-      image.onerror = null;
-      callback(value);
-    };
-    image.onload = () => finish(resolve, image);
-    image.onerror = () => finish(
-      reject,
-      new Error(`无法读取 ${file.name || "这张图片"}`),
-    );
-    image.src = url;
+export async function compressCustomBackground(file, { onStage } = {}) {
+  const prepared = await prepareImageForImport(file, {
+    maxSide: MAX_CUSTOM_BACKGROUND_SIDE,
+    quality: JPEG_QUALITY,
+    maxOutputBytes: MAX_CUSTOM_BACKGROUND_BYTES,
+    minSide: 180,
+    onStage,
   });
-}
-
-function canvasJpegBlob(image, width, height) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const context = canvas.getContext("2d");
-  if (!context) return Promise.reject(new Error("浏览器无法压缩这张图片"));
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, width, height);
-  context.drawImage(image, 0, 0, width, height);
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error("浏览器无法压缩这张图片"));
-      },
-      "image/jpeg",
-      JPEG_QUALITY,
-    );
-  });
-}
-
-export async function compressCustomBackground(file) {
-  const isImage = String(file?.type || "").startsWith("image/")
-    || /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i.test(file?.name || "");
-  if (!isImage) {
-    throw new Error("只能选择图片");
-  }
-  const image = await readImage(file);
-  const sourceWidth = image.naturalWidth || image.width;
-  const sourceHeight = image.naturalHeight || image.height;
-  if (!sourceWidth || !sourceHeight) {
-    throw new Error(`无法识别 ${file.name || "图片"} 的尺寸`);
-  }
-
-  let scale = Math.min(
-    1,
-    MAX_CUSTOM_BACKGROUND_SIDE / Math.max(sourceWidth, sourceHeight),
-  );
-  let width = Math.max(1, Math.round(sourceWidth * scale));
-  let height = Math.max(1, Math.round(sourceHeight * scale));
-  let blob = await canvasJpegBlob(image, width, height);
-
-  while (
-    blob.size > MAX_CUSTOM_BACKGROUND_BYTES
-    && (width > 320 || height > 180)
-  ) {
-    scale *= 0.84;
-    width = Math.max(1, Math.round(sourceWidth * scale));
-    height = Math.max(1, Math.round(sourceHeight * scale));
-    blob = await canvasJpegBlob(image, width, height);
-  }
-  if (blob.size > MAX_CUSTOM_BACKGROUND_BYTES) {
-    throw new Error(`${file.name || "这张图片"}压缩后仍超过 350KB`);
-  }
-
   return {
     id: `bg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-    name: file.name || "背景图片",
-    blob,
-    width,
-    height,
-    bytes: blob.size,
+    name: prepared.name || "背景图片",
+    blob: prepared.blob,
+    width: prepared.width,
+    height: prepared.height,
+    bytes: prepared.outputBytes,
+    sourceBytes: prepared.sourceBytes,
+    detectedType: prepared.detectedType,
   };
 }
 
-export async function addBackground(file) {
-  const saved = await compressCustomBackground(file);
+export async function addBackground(file, { onStage } = {}) {
+  const saved = await compressCustomBackground(file, { onStage });
   const records = await readAllBackgroundRecords();
   if (records.length >= MAX_CUSTOM_BACKGROUNDS) {
+    onStage?.({
+      step: 5,
+      label: "写入存储",
+      status: "failed",
+      detail: `QuotaExceededError: ${CUSTOM_BACKGROUND_FULL_MESSAGE}`,
+    });
     return { ok: false, reason: CUSTOM_BACKGROUND_FULL_MESSAGE };
   }
-  const totalBytes = records.reduce((sum, record) => sum + Number(record.bytes || 0), 0);
+  const totalBytes = records.reduce((sum, record) => sum + getRecordBytes(record), 0);
   if (totalBytes + saved.bytes > MAX_CUSTOM_BACKGROUND_TOTAL_BYTES) {
+    onStage?.({
+      step: 5,
+      label: "写入存储",
+      status: "failed",
+      detail: `QuotaExceededError: ${CUSTOM_BACKGROUND_TOTAL_LIMIT_MESSAGE}`,
+    });
     return { ok: false, reason: CUSTOM_BACKGROUND_TOTAL_LIMIT_MESSAGE };
   }
 
   const record = { ...saved, addedAt: Date.now() };
-  const database = await openDatabase();
-  const transaction = database.transaction(CUSTOM_BACKGROUND_STORE, "readwrite");
-  transaction.objectStore(CUSTOM_BACKGROUND_STORE).put(record);
-  await transactionComplete(transaction);
+  onStage?.({ step: 5, label: "写入存储", status: "running" });
+  try {
+    const database = await openDatabase();
+    const transaction = database.transaction(CUSTOM_BACKGROUND_STORE, "readwrite");
+    transaction.objectStore(CUSTOM_BACKGROUND_STORE).put(record);
+    await transactionComplete(transaction);
 
-  const config = readStoredConfig();
-  writeStoredConfig({
-    ...config,
-    order: [...config.order, record.id],
-    activeId: config.activeId || record.id,
-  });
+    const config = readStoredConfig();
+    writeStoredConfig({
+      ...config,
+      order: [...config.order, record.id],
+      activeId: config.activeId || record.id,
+    });
+    onStage?.({
+      step: 5,
+      label: "写入存储",
+      status: "ok",
+      detail: `IndexedDB ${saved.width}x${saved.height} ${Math.ceil(saved.bytes / 1024)}KB`,
+    });
+  } catch (error) {
+    onStage?.({
+      step: 5,
+      label: "写入存储",
+      status: "failed",
+      detail: `${error?.name || "Error"}: ${error?.message || String(error)}`,
+    });
+    error.step = 5;
+    error.stepLabel = "写入存储";
+    error.rawName = String(error?.name || "Error");
+    error.rawMessage = String(error?.message || error);
+    throw error;
+  }
   return { ok: true, image: record };
 }
 
@@ -274,7 +272,7 @@ export async function listBackgrounds() {
     name: record.name,
     width: Number(record.width || 0),
     height: Number(record.height || 0),
-    bytes: Number(record.bytes || record.blob?.size || 0),
+    bytes: getRecordBytes(record),
     url: URL.createObjectURL(record.blob),
   }));
 }

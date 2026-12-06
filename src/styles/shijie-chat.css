@@ -915,27 +915,33 @@ html.shijie-chat-open {
 .shijie-attach-actions {
   display: flex;
   flex: 0 0 auto;
-  gap: 2px;
+  gap: 4px;
 }
 
 .shijie-attach-actions button,
 .shijie-attach-btn {
   position: relative;
   display: inline-flex;
-  min-width: 42px;
+  flex: 0 0 auto;
+  min-width: 64px;
   height: 44px;
-  padding: 0 7px;
+  padding: 0 9px;
   overflow: hidden;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  border: 1px solid transparent;
+  border: 1px solid rgba(31, 58, 95, .13);
   border-radius: 12px;
   color: var(--ink-3);
-  background: transparent;
+  background: rgba(255, 255, 255, .8);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+}
+
+.shijie-attach-label {
+  display: inline;
+  white-space: nowrap;
 }
 
 .shijie-attach-actions button:hover:not(:disabled),
@@ -1155,12 +1161,8 @@ html.shijie-chat-open {
 
   .shijie-attach-actions button,
   .shijie-attach-btn {
-    min-width: 38px;
-    padding: 0 5px;
-  }
-
-  .shijie-attach-label {
-    display: none;
+    min-width: 64px;
+    padding: 0 9px;
   }
 
   .shijie-send {

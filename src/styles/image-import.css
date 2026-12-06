@@ -1,0 +1,105 @@
+.image-import-diagnostic {
+  max-width: 100%;
+  max-height: min(38vh, 260px);
+  padding: 9px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(45, 83, 119, .18);
+  border-radius: 11px;
+  color: #344456;
+  background:
+    linear-gradient(180deg, rgba(248, 251, 253, .98), rgba(239, 245, 249, .98));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+  font-size: 11px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.shijie-composer > .image-import-diagnostic {
+  margin-top: 1px;
+}
+
+.background-settings-body > .image-import-diagnostic {
+  margin-top: 10px;
+}
+
+.image-import-diagnostic-head,
+.image-import-diagnostic-result {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.image-import-diagnostic-head {
+  margin-bottom: 4px;
+}
+
+.image-import-diagnostic-head strong {
+  color: #21374d;
+  font-size: 11.5px;
+}
+
+.image-import-diagnostic-head span {
+  color: #6b7d90;
+  font-size: 10px;
+}
+
+.image-import-diagnostic-file + .image-import-diagnostic-file {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(45, 83, 119, .16);
+}
+
+.image-import-diagnostic-file-name {
+  margin: 0 0 2px;
+  color: #52677b;
+  font-weight: 700;
+}
+
+.image-import-diagnostic-line {
+  margin: 0;
+  padding-left: 2px;
+  word-break: break-word;
+}
+
+.image-import-diagnostic-line.is-running {
+  color: #795f1c;
+}
+
+.image-import-diagnostic-line.is-failed,
+.image-import-diagnostic-failure {
+  color: #9a3f36;
+}
+
+.image-import-diagnostic-failure {
+  margin: 3px 0 0;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: rgba(255, 236, 233, .9);
+  font-weight: 600;
+}
+
+.image-import-diagnostic-result {
+  margin: 6px 0 0;
+  padding-top: 5px;
+  border-top: 1px solid rgba(45, 83, 119, .12);
+  color: #21374d;
+  font-weight: 700;
+}
+
+.image-import-diagnostic > small {
+  display: block;
+  margin-top: 3px;
+  color: #728397;
+  font-size: 9.5px;
+  line-height: 1.45;
+}
+
+@media (max-width: 520px) {
+  .image-import-diagnostic {
+    padding: 8px 9px;
+    font-size: 10.5px;
+    line-height: 1.5;
+  }
+}

@@ -3,8 +3,18 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import Markdown from "./Markdown";
 import AiModeSwitches from "./AiModeSwitches";
+import ImageImportDiagnostic from "./ImageImportDiagnostic";
 import { extractDocument } from "../lib/documentText";
 import { showToast } from "../lib/feedback";
+import useFilePickerFallback from "../lib/useFilePickerFallback";
+import {
+  createImportDiagnostic,
+  failImportDiagnostic,
+  finishImportDiagnostic,
+  importFileFailure,
+  prepareImageForImport,
+  updateImportDiagnostic,
+} from "../lib/imageImport";
 import {
   chatWithAssistant,
   probeVision,
@@ -23,18 +33,6 @@ const AGENT_NAME = "拾阶";
 const WELCOME = "嗨，我是拾阶。想问什么，直接说。";
 const MAX_IMAGES = 4;
 const MAX_IMAGE_SIDE = 1280;
-const IMAGE_LOAD_TIMEOUT_MS = 15000;
-const IMAGE_EXTENSIONS = new Set([
-  "jpg",
-  "jpeg",
-  "png",
-  "webp",
-  "gif",
-  "bmp",
-  "avif",
-  "heic",
-  "heif",
-]);
 const SESSIONS_KEY = "homechat.sessions.v1";
 const ACTIVE_SESSION_KEY = "homechat.active.v1";
 const MAX_SESSIONS = 50;
@@ -223,139 +221,30 @@ function relativeSessionTime(value) {
   });
 }
 
-function fileExtension(name) {
-  const value = String(name || "");
-  return value.includes(".") ? value.split(".").pop().toLowerCase() : "";
-}
-
-function detectImageMime(bytes) {
-  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
-  const ascii = (start, end) => (
-    String.fromCharCode(...data.slice(start, end))
-  );
-  if (data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) {
-    return "image/jpeg";
-  }
-  if (
-    data[0] === 0x89
-    && ascii(1, 4) === "PNG"
-    && data[4] === 0x0d
-    && data[5] === 0x0a
-    && data[6] === 0x1a
-    && data[7] === 0x0a
-  ) {
-    return "image/png";
-  }
-  if (ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a") {
-    return "image/gif";
-  }
-  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") {
-    return "image/webp";
-  }
-  if (ascii(0, 2) === "BM") return "image/bmp";
-  if (ascii(4, 8) === "ftyp") {
-    const brand = ascii(8, 12);
-    if (brand === "avif" || brand === "avis") return "image/avif";
-    if (["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(brand)) {
-      return "image/heic";
-    }
-  }
-  return "";
-}
-
-function isImageCandidate(file) {
-  const type = String(file?.type || "").toLowerCase();
-  return (
-    type.startsWith("image/")
-    || ["", "application/octet-stream", "binary/octet-stream"].includes(type)
-    || IMAGE_EXTENSIONS.has(fileExtension(file?.name))
-  );
-}
-
-function fileReaderDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("图片读取失败，请重新选择"));
-    reader.onabort = () => reject(new Error("图片读取被中断，请重新选择"));
-    reader.readAsDataURL(file);
+async function compressImage(file, onStage) {
+  const prepared = await prepareImageForImport(file, {
+    maxSide: MAX_IMAGE_SIDE,
+    quality: 0.86,
+    maxOutputBytes: 3 * 1024 * 1024,
+    minSide: 240,
+    toDataUrl: true,
+    onStage,
   });
-}
-
-async function imageDataUrl(file) {
-  const declaredType = String(file?.type || "").toLowerCase();
-  if (declaredType.startsWith("image/") && declaredType !== "image/heic") {
-    return fileReaderDataUrl(file);
-  }
-
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const detectedType = detectImageMime(bytes);
-  if (!detectedType) {
-    throw new Error("这个文件不是有效图片，请换 JPG 或 PNG 再试");
-  }
-  return fileReaderDataUrl(new Blob([bytes], { type: detectedType }));
-}
-
-function imageElement(src) {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    const timer = window.setTimeout(() => {
-      image.onload = null;
-      image.onerror = null;
-      reject(new Error("图片加载超时，可能太大了，请换一张小一点的"));
-    }, IMAGE_LOAD_TIMEOUT_MS);
-    image.onload = () => {
-      window.clearTimeout(timer);
-      resolve(image);
-    };
-    image.onerror = () => {
-      window.clearTimeout(timer);
-      reject(new Error("这张图片暂时无法识别，建议换成 JPG 或 PNG"));
-    };
-    image.src = src;
-  });
-}
-
-async function compressImage(file) {
-  if (!isImageCandidate(file)) {
-    throw new Error("请选择图片文件");
-  }
-  const source = await imageDataUrl(file);
-  const image = await imageElement(source);
-  const width = image.naturalWidth || image.width;
-  const height = image.naturalHeight || image.height;
-  if (!width || !height) throw new Error("图片尺寸无法识别，请换一张");
-  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(width, height));
-  const targetWidth = Math.max(1, Math.round(width * scale));
-  const targetHeight = Math.max(1, Math.round(height * scale));
-  const canvas = document.createElement("canvas");
-  canvas.width = targetWidth;
-  canvas.height = targetHeight;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("浏览器无法压缩这张图片");
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, targetWidth, targetHeight);
-  context.drawImage(image, 0, 0, targetWidth, targetHeight);
-  let url;
-  try {
-    url = canvas.toDataURL("image/jpeg", 0.86);
-    if (url.length > 3 * 1024 * 1024) {
-      url = canvas.toDataURL("image/jpeg", 0.72);
-    }
-  } catch {
-    throw new Error("浏览器无法压缩这张图片，请换成 JPG 或 PNG");
-  }
+  onStage?.({ step: 5, label: "加入待发送", status: "running" });
   const config = readLlmConfig();
   const capability = await probeVision(config);
   if (capability.vision === false && capability.reason === "当前模型不支持图片输入") {
     showVisionModelDialog(config.model);
-    throw new Error(unsupportedVisionMessage(config.model));
+    const error = new Error(unsupportedVisionMessage(config.model));
+    error.step = 5;
+    error.stepLabel = "加入待发送";
+    throw error;
   }
   return {
-    url,
-    name: file.name || "图片",
-    width: targetWidth,
-    height: targetHeight,
+    url: prepared.dataUrl,
+    name: prepared.name,
+    width: prepared.width,
+    height: prepared.height,
     visionWarning: capability.vision === true ? "" : "模型可能看不到这张图",
   };
 }
@@ -475,6 +364,7 @@ export default function ShijieChat() {
   const [images, setImages] = useState([]);
   const [documentAttachment, setDocumentAttachment] = useState(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const [imageDiagnostic, setImageDiagnostic] = useState(null);
   const [previewImage, setPreviewImage] = useState(null);
   const [web, setWeb] = useState(() => getAiWeb());
   const [thinking, setThinking] = useState(() => getAiThinking());
@@ -685,7 +575,25 @@ export default function ShijieChat() {
     setAiThinking("chat", next);
   };
 
+  const pickerFallback = useFilePickerFallback(
+    (input) => {
+      chooseImages({ currentTarget: input, target: input });
+    },
+    () => {
+      let diagnostic = createImportDiagnostic("chat", [{}]);
+      const error = new Error("相册已经返回，但没有收到 File 对象");
+      error.name = "NotReadableError";
+      error.step = 1;
+      diagnostic = failImportDiagnostic(diagnostic, 0, error, 1);
+      setImageDiagnostic(diagnostic);
+      const message = "没有收到图片文件；可能是相册取消了选择，或系统没有把 File 交回页面";
+      setError(message);
+      showToast(message, 5200);
+    },
+  );
+
   const chooseImages = async (event) => {
+    pickerFallback.clear();
     const input = event.currentTarget;
     const files = Array.from(event.target.files || []);
     traceAttachment("chooseImages:start", {
@@ -708,48 +616,82 @@ export default function ShijieChat() {
       traceAttachment("chooseImages:busy");
       return;
     }
+    let diagnostic = createImportDiagnostic("chat", files);
+    setImageDiagnostic(diagnostic);
     if (images.length + files.length > MAX_IMAGES) {
       input.value = "";
-      setError(`一次最多发送 ${MAX_IMAGES} 张图片`);
+      const message = `一次最多发送 ${MAX_IMAGES} 张图片`;
+      files.forEach((_, index) => {
+        const error = new Error(message);
+        error.step = 2;
+        error.stepLabel = "准备导入";
+        diagnostic = failImportDiagnostic(diagnostic, index, error, 2);
+      });
+      setImageDiagnostic(diagnostic);
+      setError(message);
       traceAttachment("chooseImages:count-limit", { current: images.length });
-      return;
-    }
-    if (!files.every(isImageCandidate)) {
-      input.value = "";
-      setError("只能选择图片，请重新选择 JPG 或 PNG");
-      traceAttachment("chooseImages:not-image");
       return;
     }
     setAttachmentBusy(true);
     setError("");
     try {
       const compressed = [];
-      for (const file of files) {
+      const failures = [];
+      for (let index = 0; index < files.length; index += 1) {
+        const file = files[index];
+        const stage = (event) => {
+          setImageDiagnostic((current) => (
+            updateImportDiagnostic(current, index, event)
+          ));
+        };
         traceAttachment("chooseImages:compress-start", { name: file.name });
-        const image = await compressImage(file);
-        compressed.push(image);
-        traceAttachment("chooseImages:compress-done", {
-          name: image.name,
-          width: image.width,
-          height: image.height,
-        });
+        try {
+          const image = await compressImage(file, stage);
+          compressed.push(image);
+          setImageDiagnostic((current) => (
+            updateImportDiagnostic(current, index, {
+              step: 5,
+              label: "加入待发送",
+              status: "ok",
+              detail: `${image.width}x${image.height}；已生成缩略图`,
+            })
+          ));
+          setImageDiagnostic((current) => (
+            finishImportDiagnostic(current, index, "success")
+          ));
+          traceAttachment("chooseImages:compress-done", {
+            name: image.name,
+            width: image.width,
+            height: image.height,
+          });
+        } catch (cause) {
+          failures.push(importFileFailure(cause, "图片处理失败"));
+          setImageDiagnostic((current) => (
+            failImportDiagnostic(current, index, cause, 2)
+          ));
+          traceAttachment("chooseImages:file-catch", {
+            index,
+            name: file.name,
+            message: cause?.message || String(cause),
+            stack: cause?.stack || "",
+          });
+        }
       }
-      setImages((current) => [...current, ...compressed].slice(0, MAX_IMAGES));
+      if (compressed.length) {
+        setImages((current) => [...current, ...compressed].slice(0, MAX_IMAGES));
+      }
+      if (failures.length) {
+        const first = failures[0];
+        const summary = compressed.length
+          ? `成功 ${compressed.length} 张，失败 ${failures.length} 张：${first.name}: ${first.message}`
+          : `${first.name}: ${first.message}`;
+        setError(summary);
+        showToast(summary, 5200);
+      }
       traceAttachment("chooseImages:state-ready", {
         added: compressed.length,
         next: Math.min(MAX_IMAGES, images.length + compressed.length),
       });
-    } catch (cause) {
-      const message = String(cause?.message || "");
-      traceAttachment("chooseImages:catch", {
-        message: cause?.message || String(cause),
-        stack: cause?.stack || "",
-      });
-      setError(
-        /[\u3400-\u9fff]/.test(message)
-          ? message
-          : "图片处理失败，请换一张 JPG 或 PNG 试试",
-      );
     } finally {
       setAttachmentBusy(false);
       input.value = "";
@@ -1182,6 +1124,7 @@ export default function ShijieChat() {
                         accept="image/*"
                         multiple
                         disabled={sending || attachmentBusy || images.length >= MAX_IMAGES}
+                        onClick={pickerFallback.arm}
                         onChange={chooseImages}
                         aria-label="选择图片"
                       />
@@ -1225,6 +1168,7 @@ export default function ShijieChat() {
                     {sending ? "回复中" : "发送"}
                   </button>
                 </div>
+                <ImageImportDiagnostic report={imageDiagnostic} label="图片导入" />
                 <span className="shijie-composer-hint">
                   Enter 发送 · Shift+Enter 换行
                 </span>
