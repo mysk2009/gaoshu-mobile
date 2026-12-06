@@ -31,8 +31,7 @@ export default function BackgroundSettings({ open, onClose, toast }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
-  const [dragging, setDragging] = useState(false);
-  const dragDepth = useRef(0);
+
   const imagesRef = useRef([]);
   const loadSequence = useRef(0);
   const onCloseRef = useRef(onClose);
@@ -171,31 +170,6 @@ export default function BackgroundSettings({ open, onClose, toast }) {
     await importImages(files);
   };
 
-  const onDragEnter = (event) => {
-    event.preventDefault();
-    if (!event.dataTransfer?.types?.includes("Files")) return;
-    dragDepth.current += 1;
-    setDragging(true);
-  };
-
-  const onDragOver = (event) => {
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-  };
-
-  const onDragLeave = (event) => {
-    event.preventDefault();
-    dragDepth.current = Math.max(0, dragDepth.current - 1);
-    if (dragDepth.current === 0) setDragging(false);
-  };
-
-  const onDrop = (event) => {
-    event.preventDefault();
-    dragDepth.current = 0;
-    setDragging(false);
-    importImages(event.dataTransfer?.files);
-  };
-
   const removeImage = async (id) => {
     if (busy) return;
     try {
@@ -250,11 +224,7 @@ export default function BackgroundSettings({ open, onClose, toast }) {
       </header>
 
       <div
-        className={`background-settings-body${dragging ? " is-dragging" : ""}`}
-        onDragEnter={onDragEnter}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onDrop={onDrop}
+        className="background-settings-body"
       >
         <p
           className={`background-storage-usage${storagePercent > 80 ? " is-warning" : ""}`}
@@ -285,7 +255,7 @@ export default function BackgroundSettings({ open, onClose, toast }) {
 
         <div className="background-actions">
           <label className="btn btn-sm background-import">
-            {busy ? (progress || "正在压缩…") : loading ? "正在读取…" : "多选上传"}
+            {busy ? (progress || "正在压缩…") : loading ? "正在读取…" : "从相册选择图片"}
             <input
               type="file"
               accept="image/*"
@@ -298,9 +268,6 @@ export default function BackgroundSettings({ open, onClose, toast }) {
             已导入 {settings.images.length} / {MAX_CUSTOM_BACKGROUNDS} 张
           </span>
         </div>
-        <span className="background-drop-hint">
-          {dragging ? "松手开始导入" : "也可以直接把多张图片拖到这里"}
-        </span>
 
         {loading ? (
           <div className="background-empty">正在读取本机背景图…</div>
