@@ -3,6 +3,20 @@
 const USER_KEY = "gs_user";
 const LLM_KEY = "gs_llm";
 const AI_WEB_KEY = "gs_ai_web";
+const AI_PANEL_KEYS = {
+  chat: {
+    thinking: "gs_ai_thinking_chat",
+    web: AI_WEB_KEY,
+  },
+  practice: {
+    thinking: "gs_ai_thinking_practice",
+    web: "gs_ai_web_practice",
+  },
+  teacher: {
+    thinking: "gs_ai_thinking_teacher",
+    web: "gs_ai_web_teacher",
+  },
+};
 const ADMIN_KEY = "gs_admin";
 const SET_KEY = "gs_practice";
 const SYNC_SETTINGS_KEY = "gs_sync_settings";
@@ -96,8 +110,16 @@ export const clearCloudTeacherAuth = () => write(CLOUD_TEACHER_AUTH_KEY, null);
 export const getLlm = () => read(LLM_KEY, { key: "", base: "", model: "" });
 export const setLlm = (v) => write(LLM_KEY, v);
 export const clearLlm = () => write(LLM_KEY, null);
-export const getAiWeb = () => read(AI_WEB_KEY, false) === true;
-export const setAiWeb = (value) => write(AI_WEB_KEY, Boolean(value));
+const panelKey = (panel, kind) =>
+  AI_PANEL_KEYS[panel]?.[kind] || AI_PANEL_KEYS.chat[kind];
+export const getAiThinking = (panel = "chat") =>
+  read(panelKey(panel, "thinking"), false) === true;
+export const setAiThinking = (panel, value) =>
+  write(panelKey(panel, "thinking"), Boolean(value));
+export const getAiWeb = (panel = "chat") =>
+  read(panelKey(panel, "web"), false) === true;
+export const setAiWeb = (value, panel = "chat") =>
+  write(panelKey(panel, "web"), Boolean(value));
 
 function notifyAdmin() {
   try { window.dispatchEvent(new Event("gs-admin-change")); } catch (e) { /* 忽略 */ }

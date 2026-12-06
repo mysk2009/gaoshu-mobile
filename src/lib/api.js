@@ -266,34 +266,59 @@ const teacherAiHeaders = (token, key, base, model) => ({
   ...(token ? { Authorization: `Bearer ${token}` } : {}),
   ...aiHeaders(key, base, model),
 });
-export const aiExplain = (qid, level, key, base, model) =>
-  post("/api/ai/explain", { question_id: qid, hint_level: level }, aiHeaders(key, base, model));
-export const aiFollowup = (qid, history, question, key, base, model) =>
-  post("/api/ai/followup", { question_id: qid, history, question }, aiHeaders(key, base, model));
-export const aiRecommend = (candidates, summary, want, key, base, model) =>
-  post("/api/ai/recommend", { candidates, profile_summary: summary, want }, aiHeaders(key, base, model));
-export const aiProfileText = (userId, key, base, model) =>
-  post("/api/ai/profile_text", { user_id: userId }, aiHeaders(key, base, model));
-export const aiPing = (key, base, model) =>
-  post("/api/ai/ping", {}, aiHeaders(key, base, model));   // Key 只走请求头
-export const aiReviewAnalysis = (classCode, force, key, base, model) =>
+export const aiExplain = (qid, level, key, base, model, thinking = false, web = false) =>
   post(
-    "/api/ai/review_analysis",
-    { class_code: classCode, force: force ? 1 : 0 },
+    "/api/ai/explain",
+    { question_id: qid, hint_level: level, thinking, web },
     aiHeaders(key, base, model),
   );
-export const aiReviewQuestion = (classCode, qid, force, key, base, model, token) =>
+export const aiFollowup = (
+  qid, history, question, key, base, model, thinking = false, web = false,
+) =>
+  post(
+    "/api/ai/followup",
+    { question_id: qid, history, question, thinking, web },
+    aiHeaders(key, base, model),
+  );
+export const aiRecommend = (
+  candidates, summary, want, key, base, model, thinking = false,
+) =>
+  post(
+    "/api/ai/recommend",
+    { candidates, profile_summary: summary, want, thinking },
+    aiHeaders(key, base, model),
+  );
+export const aiProfileText = (userId, key, base, model, thinking = false) =>
+  post(
+    "/api/ai/profile_text",
+    { user_id: userId, thinking },
+    aiHeaders(key, base, model),
+  );
+export const aiPing = (key, base, model) =>
+  post("/api/ai/ping", {}, aiHeaders(key, base, model));   // Key 只走请求头
+export const aiReviewAnalysis = (
+  classCode, force, key, base, model, thinking = false, web = false,
+) =>
+  post(
+    "/api/ai/review_analysis",
+    { class_code: classCode, force: force ? 1 : 0, thinking, web },
+    aiHeaders(key, base, model),
+  );
+export const aiReviewQuestion = (
+  classCode, qid, force, key, base, model, token, thinking = false, web = false,
+) =>
   post(
     "/api/ai/review_question",
-    { class_code: classCode, qid, force: force ? 1 : 0 },
+    { class_code: classCode, qid, force: force ? 1 : 0, thinking, web },
     teacherAiHeaders(token, key, base, model),
   );
 export const aiReviewFollowup = (
   classCode, question, history, analysis, key, base, model, token,
+  thinking = false, web = false,
 ) =>
   post(
     "/api/ai/review_followup",
-    { class_code: classCode, question, history, analysis },
+    { class_code: classCode, question, history, analysis, thinking, web },
     teacherAiHeaders(token, key, base, model),
   );
 

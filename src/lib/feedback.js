@@ -64,7 +64,7 @@ async function copyFeedbackAddress(kind) {
   }
 }
 
-function showCopyToast(copied) {
+export function showToast(message, duration = 3200) {
   if (typeof document === "undefined") return;
   document.getElementById(COPIED_TOAST_ID)?.remove();
   const toast = document.createElement("div");
@@ -72,9 +72,16 @@ function showCopyToast(copied) {
   toast.className = "toast";
   toast.setAttribute("role", "status");
   toast.setAttribute("aria-live", "polite");
-  toast.textContent = copied ? "邮箱已复制" : "邮箱复制失败，请稍后重试";
+  toast.textContent = String(message || "").trim();
   document.body.appendChild(toast);
-  window.setTimeout(() => toast.remove(), 2600);
+  window.setTimeout(() => toast.remove(), duration);
+}
+
+function showCopyToast(copied) {
+  showToast(
+    copied ? "邮箱已复制" : "邮箱复制失败，请稍后重试",
+    2600,
+  );
 }
 
 export async function openFeedback(kind = "student", ctx = {}) {

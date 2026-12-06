@@ -2,8 +2,16 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import Markdown from "./Markdown";
 import SimilarQuestions from "./SimilarQuestions";
+import AiModeSwitches from "./AiModeSwitches";
 import * as api from "../lib/api";
-import { getLlm } from "../lib/store";
+import { showToast } from "../lib/feedback";
+import {
+  getAiThinking,
+  getAiWeb,
+  getLlm,
+  setAiThinking,
+  setAiWeb,
+} from "../lib/store";
 
 const AI_STYLES = `
 .ai-panel { min-width: 0; max-width: 100%; overflow-x: hidden; }
@@ -77,10 +85,14 @@ const AI_STYLES = `
 .ai-variant-answer {
   margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line-2);
 }
+.ai-panel-controls {
+  display: flex; max-width: 100%; min-width: 0; margin-top: 12px;
+}
 @keyframes ai-enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 @media (max-width: 640px) {
   .ai-bubble { padding: 10px 12px; }
   .ai-variant-card { padding: 10px 12px; }
+  .ai-panel-controls { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ai-turn, .ai-typing i { animation: none; }
@@ -99,6 +111,8 @@ export default function AiPanel({ questionId }) {
   const [history, setHistory] = useState([]);
   const [ask, setAsk] = useState("");
   const [lockMsg, setLockMsg] = useState("");
+  const [thinking, setThinking] = useState(() => getAiThinking("practice"));
+  const [web, setWeb] = useState(() => getAiWeb("practice"));
   // 点过「思路/提示/全过程」之后，思考框就一直摆在那里（没密钥也摆，框里说清怎么配）
   const [started, setStarted] = useState(false);
 
@@ -114,11 +128,25 @@ export default function AiPanel({ questionId }) {
   const run = async (lv) => {
     setBusy(true); setBusySource("explain"); setErr(""); setText("");
     try {
-      const r = await api.aiExplain(questionId, lv, llm.key, llm.base, llm.model);
-      if (r.fallback) setErr(r.message || "AI 不可用");
+      const r = await api.aiExplain(
+        questionId,
+        lv,
+        llm.key,
+        llm.base,
+        llm.model,
+        thinking,
+        web,
+      );
+      if (r.fallback) {
+        const message = r.message || "AI 不可用";
+        setErr(message);
+        if (thinking) showToast(`深度思考请求失败：${message}`, 4200);
+      }
       else setText(r.text || "");
     } catch (e) {
-      setErr(e.message);
+      const message = e.message || "AI 讲解请求失败";
+      setErr(message);
+      if (thinking) showToast(`深度思考请求失败：${message}`, 4200);
     } finally {
       setBusy(false); setBusySource("");
     }
@@ -129,14 +157,41 @@ export default function AiPanel({ questionId }) {
     const next = [...history, { role: "user", content: ask }];
     setHistory(next); setAsk(""); setBusy(true); setBusySource("followup"); setErr("");
     try {
-      const r = await api.aiFollowup(questionId, history, ask, llm.key, llm.base, llm.model);
-      if (r.fallback) setErr(r.message || "AI 不可用");
+      const r = await api.aiFollowup(
+        questionId,
+        history,
+        ask,
+        llm.key,
+        llm.base,
+        llm.model,
+        thinking,
+        web,
+      );
+      if (r.fallback) {
+        const message = r.message || "AI 不可用";
+        setErr(message);
+        if (thinking) showToast(`深度思考请求失败：${message}`, 4200);
+      }
       else setHistory([...next, { role: "assistant", content: r.text }]);
     } catch (e) {
-      setErr(e.message);
+      const message = e.message || "AI 追问请求失败";
+      setErr(message);
+      if (thinking) showToast(`深度思考请求失败：${message}`, 4200);
     } finally {
       setBusy(false); setBusySource("");
     }
+  };
+
+  const toggleThinking = () => {
+    const next = !thinking;
+    setThinking(next);
+    setAiThinking("practice", next);
+  };
+
+  const toggleWeb = () => {
+    const next = !web;
+    setWeb(next);
+    setAiWeb(next, "practice");
   };
 
 
@@ -171,6 +226,16 @@ export default function AiPanel({ questionId }) {
             </button>
           )}
         </div>
+      </div>
+
+      <div className="ai-panel-controls">
+        <AiModeSwitches
+          thinking={thinking}
+          web={web}
+          busy={busy}
+          onToggleThinking={toggleThinking}
+          onToggleWeb={toggleWeb}
+        />
       </div>
 
       {err && <div className="notice" style={{ marginTop: 12, borderLeftColor: "var(--bad)" }}>{err}</div>}

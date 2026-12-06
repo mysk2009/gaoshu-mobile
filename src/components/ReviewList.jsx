@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "../lib/api";
-import { getLlm } from "../lib/store";
+import {
+  getAiThinking,
+  getAiWeb,
+  getLlm,
+  setAiThinking,
+  setAiWeb,
+} from "../lib/store";
+import AiModeSwitches from "./AiModeSwitches";
 import ExportDialog from "./ExportDialog";
 import Modal from "./Modal";
 import SolutionModal from "./SolutionModal";
@@ -160,11 +167,25 @@ function AnalysisList({ items, ordered = false }) {
   );
 }
 
-function ReviewFollowup({ analysis, classCode, user, handleAuthError }) {
+function ReviewFollowup({
+  analysis,
+  classCode,
+  user,
+  handleAuthError,
+  thinking,
+  web,
+  toast,
+  onBusyChange,
+}) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const nextMessageId = useRef(0);
   const busy = messages.some((message) => message.pending);
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
 
   const completedHistory = () => {
     const history = [];
@@ -203,7 +224,12 @@ function ReviewFollowup({ analysis, classCode, user, handleAuthError }) {
         String(llm?.base || "").trim(),
         String(llm?.model || "").trim(),
         user?.token,
+        thinking,
+        web,
       );
+      if (thinking && result?.source === "rule" && result?.note) {
+        toast?.(`深度思考未生效：${result.note}`);
+      }
       setMessages((current) => current.map((message) => (
         message.id === assistantId
           ? {
@@ -218,6 +244,9 @@ function ReviewFollowup({ analysis, classCode, user, handleAuthError }) {
       )));
     } catch (requestError) {
       const authHandled = Boolean(handleAuthError?.(requestError));
+      if (thinking && !authHandled) {
+        toast?.(`深度思考请求失败：${requestError?.message || "追问失败，请重试"}`);
+      }
       setMessages((current) => current.map((message) => (
         message.id === assistantId
           ? {
@@ -337,6 +366,10 @@ function ReviewAnalysisCard({
   classCode,
   user,
   handleAuthError,
+  thinking,
+  web,
+  toast,
+  onFollowupBusyChange,
 }) {
   if (!result) return null;
   const sourceNote = result.source === "ai"
@@ -418,6 +451,10 @@ function ReviewAnalysisCard({
         classCode={classCode}
         user={user}
         handleAuthError={handleAuthError}
+        thinking={thinking}
+        web={web}
+        toast={toast}
+        onBusyChange={onFollowupBusyChange}
       />
 
       <p className={`review-ai-source${result.source === "rule" ? " is-rule" : ""}`}>
@@ -447,6 +484,9 @@ export default function ReviewList({
   const [analysisCollapsed, setAnalysisCollapsed] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState("");
+  const [thinking, setThinking] = useState(() => getAiThinking("teacher"));
+  const [web, setWeb] = useState(() => getAiWeb("teacher"));
+  const [followupBusy, setFollowupBusy] = useState(false);
   const [archiveBusy, setArchiveBusy] = useState(false);
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [archivedItems, setArchivedItems] = useState([]);
@@ -819,13 +859,20 @@ export default function ReviewList({
         String(llm?.key || "").trim(),
         String(llm?.base || "").trim(),
         String(llm?.model || "").trim(),
+        thinking,
+        web,
       );
       if (sequence !== analysisSequence.current) return;
       setAnalysis(result);
+      if (thinking && result?.source === "rule" && result?.note) {
+        toast?.(`深度思考未生效：${result.note}`);
+      }
     } catch (requestError) {
       if (sequence !== analysisSequence.current) return;
       if (!handleAuthError?.(requestError)) {
-        setAnalysisError(requestError?.message || "AI 分析失败，请稍后重试");
+        const message = requestError?.message || "AI 分析失败，请稍后重试";
+        setAnalysisError(message);
+        if (thinking) toast?.(`深度思考请求失败：${message}`);
       }
     } finally {
       if (sequence === analysisSequence.current) setAnalyzing(false);
@@ -872,6 +919,8 @@ export default function ReviewList({
         String(llm?.base || "").trim(),
         String(llm?.model || "").trim(),
         user.token,
+        thinking,
+        web,
       );
       if (sequence !== questionSequence.current) return;
       setQuestionModal((current) => (
@@ -879,16 +928,21 @@ export default function ReviewList({
           ? { ...current, loading: false, data: result, error: "" }
           : current
       ));
+      if (thinking && result?.source === "rule" && result?.note) {
+        toast?.(`深度思考未生效：${result.note}`);
+      }
     } catch (requestError) {
       if (sequence !== questionSequence.current) return;
       if (!handleAuthError?.(requestError)) {
+        const message = requestError?.message || "AI 分析失败，请稍后重试";
+        if (thinking) toast?.(`深度思考请求失败：${message}`);
         setQuestionModal((current) => (
           current?.qid === qid
             ? {
               ...current,
               loading: false,
               data: null,
-              error: requestError?.message || "AI 分析失败，请稍后重试",
+              error: message,
             }
             : current
         ));
@@ -902,6 +956,16 @@ export default function ReviewList({
   };
 
   const llmKeyReady = Boolean(String(getLlm()?.key || "").trim());
+  const toggleThinking = () => {
+    const next = !thinking;
+    setThinking(next);
+    setAiThinking("teacher", next);
+  };
+  const toggleWeb = () => {
+    const next = !web;
+    setWeb(next);
+    setAiWeb(next, "teacher");
+  };
 
   return (
     <section className="review-list" aria-label="讲评清单">
@@ -913,6 +977,11 @@ export default function ReviewList({
         .review-list-head-actions { display: flex; align-items: center;
           gap: 10px; flex-wrap: wrap; justify-content: flex-end;
           margin-left: auto; min-width: 0; }
+        .review-ai-mode-row { display: flex; align-items: center;
+          justify-content: space-between; gap: 10px; min-width: 0;
+          margin: 0 0 12px; }
+        .review-ai-mode-label { flex: 0 0 auto; color: var(--ink-3);
+          font-size: 11px; font-weight: 650; letter-spacing: .04em; }
         .review-list-meta { color: var(--ink-3);
           font-size: 12px; }
         .review-list-stale { margin: 0 0 10px; color: #b45309;
@@ -1171,6 +1240,17 @@ export default function ReviewList({
         </div>
       </div>
 
+      <div className="review-ai-mode-row">
+        <span className="review-ai-mode-label">AI 讲评</span>
+        <AiModeSwitches
+          thinking={thinking}
+          web={web}
+          busy={analyzing || followupBusy || Boolean(questionModal?.loading)}
+          onToggleThinking={toggleThinking}
+          onToggleWeb={toggleWeb}
+        />
+      </div>
+
       {data?.stale && (
         <p className="review-list-stale">
           云端暂时连不上，显示的是 {data.fetched_at} 的数据
@@ -1207,6 +1287,10 @@ export default function ReviewList({
           classCode={classCode}
           user={user}
           handleAuthError={handleAuthError}
+          thinking={thinking}
+          web={web}
+          toast={toast}
+          onFollowupBusyChange={setFollowupBusy}
         />
       )}
 

@@ -1318,7 +1318,13 @@ async function localRequest(path, options = {}) {
       };
     }
     const modeKey = ["idea", "hint", "full"][number(body.hint_level, 1) - 1] || "idea";
-    const answer = await explainQuestion(question, modeKey);
+    const answer = await explainQuestion(
+      question,
+      modeKey,
+      undefined,
+      body.thinking === true,
+      body.web === true,
+    );
     return { text: answer, fallback: false };
   }
   if (pathname === "/api/ai/followup") {
@@ -1331,7 +1337,14 @@ async function localRequest(path, options = {}) {
         message: "还没有配置 API Key，去设置页填一个 DeepSeek Key 才能用 AI 追问。",
       };
     }
-    const answer = await followupQuestion(question, body.history, body.question);
+    const answer = await followupQuestion(
+      question,
+      body.history,
+      body.question,
+      undefined,
+      body.thinking === true,
+      body.web === true,
+    );
     return { text: answer.text, fallback: false };
   }
   if (pathname === "/api/ai/recommend") {
@@ -1346,6 +1359,7 @@ async function localRequest(path, options = {}) {
       plan,
       request,
       undefined,
+      body.thinking === true,
     );
   }
   if (pathname === "/api/ai/profile_text") {
@@ -1378,35 +1392,40 @@ async function localRequest(path, options = {}) {
       "不要鼓励话，直接说结论。\n" +
       Array.from(summaryJson).slice(0, 2500).join("");
     try {
+      const payload = {
+        model: config.model,
+        messages: [
+          {
+            role: "system",
+            content: (
+              "你是一位中国大学高等数学助教，学生使用的是同济版《高等数学》上册。" +
+              "回答用中文，分步骤，术语准确，不编造题目条件。" +
+              "所有数学式子（包括题干、答案、解析中的公式、变量、集合、区间、极限和积分式）" +
+              "一律用 $...$ 行内 LaTeX 包裹；上下标只使用 ^{} / _{}，不要使用 Unicode 上下标。" +
+              "公式编号不要用 \\tag；行内公式里不许写编号，需要编号时在文字里写「式(1)」。" +
+              "填空横线统一写成「（　）」，不要输出下划线占位。" +
+              "不要输出 Markdown 代码围栏；要求 JSON 时只给裸 JSON 对象。" +
+              "不要输出全角乘号星、双美元公式定界符或竖排公式，确保中文和公式都不乱码。" +
+              "\n\n" + CHAT_SCOPE_PROMPT +
+              "\n\n" + CRISIS_INTERVENTION_PROMPT
+            ),
+          },
+          { role: "user", content: prompt },
+        ],
+        temperature: 0.4,
+        stream: false,
+      };
+      if (body.thinking === true) {
+        payload.thinking = { type: "enabled" };
+        payload.reasoning_effort = "high";
+      }
       const response = await fetch(`${config.base}/chat/completions`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${config.key}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          model: config.model,
-          messages: [
-            {
-              role: "system",
-              content: (
-                "你是一位中国大学高等数学助教，学生使用的是同济版《高等数学》上册。" +
-                "回答用中文，分步骤，术语准确，不编造题目条件。" +
-                "所有数学式子（包括题干、答案、解析中的公式、变量、集合、区间、极限和积分式）" +
-                "一律用 $...$ 行内 LaTeX 包裹；上下标只使用 ^{} / _{}，不要使用 Unicode 上下标。" +
-                "公式编号不要用 \\tag；行内公式里不许写编号，需要编号时在文字里写「式(1)」。" +
-                "填空横线统一写成「（　）」，不要输出下划线占位。" +
-                "不要输出 Markdown 代码围栏；要求 JSON 时只给裸 JSON 对象。" +
-                "不要输出全角乘号星、双美元公式定界符或竖排公式，确保中文和公式都不乱码。" +
-                "\n\n" + CHAT_SCOPE_PROMPT +
-                "\n\n" + CRISIS_INTERVENTION_PROMPT
-              ),
-            },
-            { role: "user", content: prompt },
-          ],
-          temperature: 0.4,
-          stream: false,
-        }),
+        body: JSON.stringify(payload),
       });
       if (response.status !== 200) {
         throw new Error(`模型接口返回 HTTP ${response.status}`);

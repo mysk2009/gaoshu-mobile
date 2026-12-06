@@ -45,6 +45,25 @@ const WEB_TOOLS = [
   { type: 'deepseek_read_url' },
 ]
 
+function applyThinking(body, thinking) {
+  if (thinking !== true) return body
+  body.thinking = { type: 'enabled' }
+  body.reasoning_effort = 'high'
+  return body
+}
+
+function applyWeb(body, web, now = new Date()) {
+  if (web !== true) return body
+  body.tools = WEB_TOOLS.map((tool) => ({ ...tool }))
+  body.messages[0].content += (
+    `\n\n联网搜索工具已经开启。当前系统时间是 ${now.toLocaleString('zh-CN', {
+      hour12: false,
+      timeZoneName: 'short',
+    })}。涉及日期、新闻、最新资料或网页内容时，必须优先使用联网工具并标注来源；不要声称自己无法联网。`
+  )
+  return body
+}
+
 function withMobileSafety(prompt) {
   return `${String(prompt || '').trim()}\n\n${CHAT_SCOPE_PROMPT}\n\n${CRISIS_INTERVENTION_PROMPT}`
 }
@@ -149,18 +168,20 @@ function recentHistory(history) {
   return rows.slice(-12)
 }
 
-async function chatRequestError(response) {
+async function chatRequestError(response, capability = '') {
   let detail = ''
   try {
     const data = await response.json()
-    detail = data?.error?.message ? `：${data.error.message}` : ''
+    detail = safeErrorDetail(response, data)
   } catch {
     // 非 JSON 错误体不展示，避免把无关内容带进页面。
   }
+  const unsupported = capabilityError(response, detail, capability)
+  if (unsupported) return unsupported
   if (response.status === 401) {
     return new Error('模型接口返回 HTTP 401：API Key 不正确或已失效')
   }
-  return new Error(`模型接口返回 HTTP ${response.status}${detail}`)
+  return new Error(`模型接口返回 HTTP ${response.status}${detail ? `：${detail}` : ''}`)
 }
 
 function capabilityError(response, detail, capability) {
@@ -238,7 +259,10 @@ function safeErrorDetail(response, data, key = '') {
  * 首页「拾阶」聊天。图片以 OpenAI 兼容的多模态内容发送；联网时附加
  * DeepSeek 搜索工具。系统提示词末尾始终带危机干预条款。
  */
-export async function chatWithAssistant(messages, { web = false, signal } = {}) {
+export async function chatWithAssistant(
+  messages,
+  { web = false, thinking = false, signal } = {},
+) {
   const config = readLlmConfig()
   if (!config.key) throw new Error('还没填模型密钥。去设置页填一个 DeepSeek Key 就能聊天了。')
 
@@ -248,13 +272,6 @@ export async function chatWithAssistant(messages, { web = false, signal } = {}) 
   }
   const hasImages = Array.isArray(cleaned.at(-1)?.content)
   const base = validatedBase(config.base)
-  const now = new Date()
-  const webNote = web
-    ? `\n\n联网搜索工具已经开启。当前系统时间是 ${now.toLocaleString('zh-CN', {
-      hour12: false,
-      timeZoneName: 'short',
-    })}。涉及日期、新闻、最新资料或网页内容时，必须优先使用联网工具并标注来源；不要声称自己无法联网。若检索摘要互相冲突，请明确说明不确定性。`
-    : ''
   const payload = {
     model: config.model || DEFAULT_LLM_MODEL,
     stream: false,
@@ -262,12 +279,13 @@ export async function chatWithAssistant(messages, { web = false, signal } = {}) 
     messages: [
       {
         role: 'system',
-        content: withMobileSafety(`${CHAT_ASSISTANT_SYSTEM_PROMPT}${webNote}`),
+        content: withMobileSafety(CHAT_ASSISTANT_SYSTEM_PROMPT),
       },
       ...cleaned,
     ],
   }
-  if (web) payload.tools = WEB_TOOLS.map((tool) => ({ ...tool }))
+  applyThinking(payload, thinking)
+  applyWeb(payload, web)
 
   const response = await fetch(`${base}/chat/completions`, {
     method: 'POST',
@@ -290,6 +308,7 @@ export async function chatWithAssistant(messages, { web = false, signal } = {}) 
     const capability = [
       hasImages ? '看图' : '',
       web ? '联网' : '',
+      thinking ? '深度思考' : '',
     ].filter(Boolean).join('和')
     const unsupported = capabilityError(response, detail, capability)
     if (unsupported) throw unsupported
@@ -313,13 +332,41 @@ export async function chatWithAssistant(messages, { web = false, signal } = {}) 
   return String(content).trim()
 }
 
-export async function explainQuestion(question, modeKey, signal) {
+export async function explainQuestion(
+  question,
+  modeKey,
+  signal,
+  thinking = false,
+  web = false,
+) {
   const config = readLlmConfig()
   if (!config.key) throw new Error('还没填模型密钥')
 
   const mode =
     EXPLAIN_MODES.find((item) => item.key === modeKey) || EXPLAIN_MODES[0]
   const base = validatedBase(config.base)
+  const payload = {
+    model: config.model || DEFAULT_LLM_MODEL,
+    stream: false,
+    temperature: 0.25,
+    messages: [
+      {
+        role: 'system',
+        content: withMobileSafety(
+          '你是考研数学辅导老师。只围绕当前题目回答，使用中文。' +
+            '所有数学公式必须用 LaTeX 的 $...$ 或 $$...$$ 包裹，保留变量和上下标。' +
+            '不要输出代码块或 Markdown 表格。' +
+            '参考解析只用于校验，不要机械照抄。',
+        ),
+      },
+      {
+        role: 'user',
+        content: `${mode.prompt}\n\n${questionContext(question)}`,
+      },
+    ],
+  }
+  applyThinking(payload, thinking)
+  applyWeb(payload, web)
   const response = await fetch(`${base}/chat/completions`, {
     method: 'POST',
     signal,
@@ -327,30 +374,11 @@ export async function explainQuestion(question, modeKey, signal) {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${config.key}`,
     },
-    body: JSON.stringify({
-      model: config.model || DEFAULT_LLM_MODEL,
-      stream: false,
-      temperature: 0.25,
-      messages: [
-        {
-          role: 'system',
-          content: withMobileSafety(
-            '你是考研数学辅导老师。只围绕当前题目回答，使用中文。' +
-              '所有数学公式必须用 LaTeX 的 $...$ 或 $$...$$ 包裹，保留变量和上下标。' +
-              '不要输出代码块或 Markdown 表格。' +
-              '参考解析只用于校验，不要机械照抄。',
-          ),
-        },
-        {
-          role: 'user',
-          content: `${mode.prompt}\n\n${questionContext(question)}`,
-        },
-      ],
-    }),
+    body: JSON.stringify(payload),
   })
 
   if (!response.ok) {
-    throw await chatRequestError(response)
+    throw await chatRequestError(response, thinking ? '深度思考' : '')
   }
 
   const data = await response.json()
@@ -361,13 +389,40 @@ export async function explainQuestion(question, modeKey, signal) {
   return String(content).trim()
 }
 
-export async function followupQuestion(question, history, userText, signal) {
+export async function followupQuestion(
+  question,
+  history,
+  userText,
+  signal,
+  thinking = false,
+  web = false,
+) {
   const config = readLlmConfig()
   if (!config.key) throw new Error('还没填模型密钥')
   const questionText = String(userText || '').trim()
   if (!questionText) throw new Error('请先输入追问内容')
 
   const base = validatedBase(config.base)
+  const payload = {
+    model: config.model || DEFAULT_LLM_MODEL,
+    stream: false,
+    temperature: 0.25,
+    messages: [
+      {
+        role: 'system',
+        content: withMobileSafety(
+          '你是考研数学助教。只回答与当前这道题相关的问题，使用中文，回答简洁。' +
+            '所有数学公式必须用 LaTeX 的 $...$ 或 $$...$$ 包裹。' +
+            '标准答案和参考解析只用于校验，不要机械照抄。\n\n' +
+            `当前题目与参考资料：\n${questionContext(question)}`,
+        ),
+      },
+      ...recentHistory(history),
+      { role: 'user', content: questionText },
+    ],
+  }
+  applyThinking(payload, thinking)
+  applyWeb(payload, web)
   const response = await fetch(`${base}/chat/completions`, {
     method: 'POST',
     signal,
@@ -375,27 +430,12 @@ export async function followupQuestion(question, history, userText, signal) {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${config.key}`,
     },
-    body: JSON.stringify({
-      model: config.model || DEFAULT_LLM_MODEL,
-      stream: false,
-      temperature: 0.25,
-      messages: [
-        {
-          role: 'system',
-          content: withMobileSafety(
-            '你是考研数学助教。只回答与当前这道题相关的问题，使用中文，回答简洁。' +
-              '所有数学公式必须用 LaTeX 的 $...$ 或 $$...$$ 包裹。' +
-              '标准答案和参考解析只用于校验，不要机械照抄。\n\n' +
-              `当前题目与参考资料：\n${questionContext(question)}`,
-          ),
-        },
-        ...recentHistory(history),
-        { role: 'user', content: questionText },
-      ],
-    }),
+    body: JSON.stringify(payload),
   })
 
-  if (!response.ok) throw await chatRequestError(response)
+  if (!response.ok) {
+    throw await chatRequestError(response, thinking ? '深度思考' : '')
+  }
 
   const data = await response.json()
   const content = data?.choices?.[0]?.message?.content
@@ -418,6 +458,7 @@ export async function pickQuestions(
   plan = "",
   request = "",
   signal,
+  thinking = false,
 ) {
   const config = readLlmConfig()
   if (!config.key) {
@@ -502,6 +543,17 @@ export async function pickQuestions(
 
   try {
     const base = validatedBase(config.base)
+    const payload = {
+      model: config.model || DEFAULT_LLM_MODEL,
+      stream: false,
+      temperature: 0.2,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: withMobileSafety(systemPrompt) },
+        { role: 'user', content: userPrompt },
+      ],
+    }
+    applyThinking(payload, thinking)
     const response = await fetch(`${base}/chat/completions`, {
       method: 'POST',
       signal,
@@ -509,16 +561,7 @@ export async function pickQuestions(
         'Content-Type': 'application/json',
         Authorization: `Bearer ${config.key}`,
       },
-      body: JSON.stringify({
-        model: config.model || DEFAULT_LLM_MODEL,
-        stream: false,
-        temperature: 0.2,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: withMobileSafety(systemPrompt) },
-          { role: 'user', content: userPrompt },
-        ],
-      }),
+      body: JSON.stringify(payload),
     })
 
     if (!response.ok) throw await chatRequestError(response)

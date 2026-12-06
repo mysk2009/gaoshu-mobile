@@ -2,9 +2,17 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import Markdown from "./Markdown";
+import AiModeSwitches from "./AiModeSwitches";
 import { extractDocument } from "../lib/documentText";
+import { showToast } from "../lib/feedback";
 import { chatWithAssistant } from "../lib/llm";
-import { getAiWeb, getLlm, setAiWeb } from "../lib/store";
+import {
+  getAiThinking,
+  getAiWeb,
+  getLlm,
+  setAiThinking,
+  setAiWeb,
+} from "../lib/store";
 
 const AGENT_NAME = "拾阶";
 const WELCOME = "嗨，我是拾阶。今天想随便聊聊，还是遇到哪道高数题了？";
@@ -131,6 +139,7 @@ export default function ShijieChat() {
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [previewImage, setPreviewImage] = useState(null);
   const [web, setWeb] = useState(() => getAiWeb());
+  const [thinking, setThinking] = useState(() => getAiThinking());
   const inputRef = useRef(null);
   const messagesRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -189,7 +198,13 @@ export default function ShijieChat() {
   const toggleWeb = () => {
     const next = !web;
     setWeb(next);
-    setAiWeb(next);
+    setAiWeb(next, "chat");
+  };
+
+  const toggleThinking = () => {
+    const next = !thinking;
+    setThinking(next);
+    setAiThinking("chat", next);
   };
 
   const chooseImages = async (event) => {
@@ -258,10 +273,15 @@ export default function ShijieChat() {
     setError("");
     setSending(true);
     try {
-      const reply = await chatWithAssistant(requestMessages(next), { web });
+      const reply = await chatWithAssistant(
+        requestMessages(next),
+        { web, thinking },
+      );
       setMessages((current) => [...current, { role: "assistant", content: reply }].slice(-40));
     } catch (cause) {
-      setError(cause?.message || "暂时没连上，请稍后再试");
+      const message = cause?.message || "暂时没连上，请稍后再试";
+      setError(message);
+      if (thinking) showToast(`深度思考请求失败：${message}`, 4200);
     } finally {
       setSending(false);
       window.setTimeout(() => inputRef.current?.focus(), 0);
@@ -336,20 +356,15 @@ export default function ShijieChat() {
               </header>
 
               <div className="shijie-context">
-                <span>对话只保存在当前页面，不写入账号</span>
-                <button
-                  type="button"
-                  className={`shijie-web-switch${web ? " is-on" : ""}`}
-                  role="switch"
-                  aria-checked={web}
-                  aria-label="联网搜索开关"
-                  title={web ? "联网已开：可搜索网络公开信息" : "联网已关：只用模型已有知识"}
-                  onClick={toggleWeb}
-                  disabled={sending}
-                >
-                  <i aria-hidden="true" />
-                  联网 {web ? "开" : "关"}
-                </button>
+                <span className="shijie-context-note">对话只保存在当前页面，不写入账号</span>
+                <AiModeSwitches
+                  thinking={thinking}
+                  web={web}
+                  busy={sending}
+                  onToggleThinking={toggleThinking}
+                  onToggleWeb={toggleWeb}
+                  className="shijie-mode-switches"
+                />
               </div>
 
               <div className="shijie-messages" ref={messagesRef} aria-live="polite">

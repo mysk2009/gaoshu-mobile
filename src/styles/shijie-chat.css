@@ -211,6 +211,17 @@ html.shijie-chat-open {
   background: rgba(255, 255, 255, .42);
 }
 
+.shijie-context-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shijie-mode-switches {
+  flex: 0 0 auto;
+}
+
 .shijie-web-switch {
   display: inline-flex;
   flex: 0 0 auto;
