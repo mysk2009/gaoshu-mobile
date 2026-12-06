@@ -18,11 +18,154 @@ const AGENT_NAME = "拾阶";
 const WELCOME = "嗨，我是拾阶。今天想随便聊聊，还是遇到哪道高数题了？";
 const MAX_IMAGES = 4;
 const MAX_IMAGE_SIDE = 1280;
+const SESSIONS_KEY = "homechat.sessions.v1";
+const ACTIVE_SESSION_KEY = "homechat.active.v1";
+const MAX_SESSIONS = 50;
+const MAX_SESSION_MESSAGES = 200;
+const NEW_SESSION_TITLE = "新对话";
 const SUGGESTIONS = [
   "今天有点累，陪我聊两句",
   "帮我想想这道题从哪下手",
   "我这个专业以后能干什么",
 ];
+
+function keepRecentMessages(messages) {
+  return messages.slice(-MAX_SESSION_MESSAGES);
+}
+
+function createSessionId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return `shijie-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function createSession(now = Date.now()) {
+  return {
+    id: createSessionId(),
+    title: NEW_SESSION_TITLE,
+    createdAt: now,
+    updatedAt: now,
+    messages: [],
+  };
+}
+
+function sortSessions(sessions) {
+  return [...sessions].sort((left, right) => right.updatedAt - left.updatedAt);
+}
+
+function titleFromText(text) {
+  const normalized = String(text || "").replace(/\s+/g, " ").trim();
+  return Array.from(normalized).slice(0, 20).join("") || NEW_SESSION_TITLE;
+}
+
+function storedMessage(message) {
+  const result = {
+    role: message.role,
+    content: String(message.content || ""),
+  };
+  if (message.images?.length) {
+    result.images = message.images.map(() => ({ hasImage: true }));
+  }
+  const documentName = message.docName || message.document?.name;
+  if (documentName) result.docName = String(documentName);
+  return result;
+}
+
+function hydrateMessage(message) {
+  const images = Array.isArray(message?.images)
+    ? message.images.map((image) => (
+      image?.url
+        ? {
+          url: String(image.url),
+          name: String(image.name || "图片"),
+          width: Number(image.width || 0),
+          height: Number(image.height || 0),
+        }
+        : { hasImage: true }
+    ))
+    : [];
+  return {
+    role: message?.role === "assistant" ? "assistant" : "user",
+    content: String(message?.content || ""),
+    ...(images.length ? { images } : {}),
+    ...(message?.docName ? { docName: String(message.docName) } : {}),
+  };
+}
+
+function serializeSessions(sessions) {
+  return sessions.slice(0, MAX_SESSIONS).map((session) => ({
+    id: session.id,
+    title: session.title || NEW_SESSION_TITLE,
+    createdAt: Number(session.createdAt) || Date.now(),
+    updatedAt: Number(session.updatedAt) || Date.now(),
+    messages: keepRecentMessages(session.messages || []).map(storedMessage),
+  }));
+}
+
+function loadChatState() {
+  let raw = "";
+  try {
+    raw = window.localStorage.getItem(SESSIONS_KEY) || "";
+  } catch (error) {
+    raw = "";
+  }
+
+  let parsed = [];
+  try {
+    const value = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(value)) parsed = value;
+  } catch (error) {
+    parsed = [];
+  }
+
+  const normalized = parsed
+    .filter((session) => session && typeof session === "object")
+    .map((session, index) => {
+      const fallbackTime = Date.now() - index;
+      return {
+        id: String(session.id || createSessionId()),
+        title: String(session.title || NEW_SESSION_TITLE),
+        createdAt: Number(session.createdAt) || fallbackTime,
+        updatedAt: Number(session.updatedAt) || fallbackTime,
+        messages: keepRecentMessages(
+          Array.isArray(session.messages) ? session.messages : [],
+        ).map(hydrateMessage),
+      };
+    });
+
+  const overflow = Math.max(0, normalized.length - MAX_SESSIONS);
+  let sessions = sortSessions(normalized).slice(0, MAX_SESSIONS);
+  let activeId = "";
+  try {
+    activeId = window.localStorage.getItem(ACTIVE_SESSION_KEY) || "";
+  } catch (error) {
+    activeId = "";
+  }
+  if (!sessions.length) sessions = [createSession()];
+  if (!sessions.some((session) => session.id === activeId)) {
+    activeId = sessions[0].id;
+  }
+
+  return {
+    sessions,
+    activeId,
+    notice: overflow ? `对话已达 ${MAX_SESSIONS} 个上限，已自动删除最旧对话` : "",
+  };
+}
+
+function relativeSessionTime(value) {
+  const date = new Date(Number(value));
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const thatDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  if (thatDay === today) return "今天";
+  if (thatDay === today - 24 * 60 * 60 * 1000) return "昨天";
+  return date.toLocaleDateString("zh-CN", {
+    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+    month: "numeric",
+    day: "numeric",
+  });
+}
 
 function imageDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -79,10 +222,11 @@ function requestMessages(messages) {
     const documentText = message.document
       ? `\n\n【附件文档：${message.document.name}${message.document.truncated ? "（已截断到 2 万字）" : ""}。以下是从文件中提取的正文，请直接基于正文回答】\n${message.document.text}`
       : "";
+    const availableImages = (message.images || []).filter((image) => image?.url);
     return {
       role: message.role,
       content: `${message.content || ""}${documentText}`,
-      ...(message.images?.length ? { images: message.images } : {}),
+      ...(availableImages.length ? { images: availableImages } : {}),
     };
   });
 }
@@ -95,15 +239,25 @@ function ChatMessage({ message, onPreview }) {
         {message.images?.length > 0 && (
           <div className="shijie-message-images">
             {message.images.map((image, index) => (
-              <button
-                key={`${image.name}-${index}`}
-                type="button"
-                className="shijie-image-thumb"
-                onClick={() => onPreview(image)}
-                aria-label={`查看大图：${image.name}`}
-              >
-                <img src={image.url} alt={image.name} />
-              </button>
+              image.url ? (
+                <button
+                  key={`${image.name}-${index}`}
+                  type="button"
+                  className="shijie-image-thumb"
+                  onClick={() => onPreview(image)}
+                  aria-label={`查看大图：${image.name}`}
+                >
+                  <img src={image.url} alt={image.name} />
+                </button>
+              ) : (
+                <div
+                  key={`history-image-${index}`}
+                  className="shijie-image-placeholder"
+                >
+                  <span aria-hidden="true">▧</span>
+                  <small>历史里的图片不再显示</small>
+                </div>
+              )
             ))}
           </div>
         )}
@@ -119,6 +273,15 @@ function ChatMessage({ message, onPreview }) {
             </span>
           </div>
         )}
+        {!message.document && message.docName && (
+          <div className="shijie-document-chip shijie-document-chip-history">
+            <span aria-hidden="true">▤</span>
+            <span>
+              <strong>{message.docName}</strong>
+              <small>历史里的文档内容已从本机记录中清理</small>
+            </span>
+          </div>
+        )}
         {message.role === "assistant"
           ? <Markdown text={message.content} />
           : message.content && <span className="shijie-user-text">{message.content}</span>}
@@ -127,10 +290,39 @@ function ChatMessage({ message, onPreview }) {
   );
 }
 
+function ChatListIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 7.5h14M5 12h10M5 16.5h7" />
+    </svg>
+  );
+}
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="m5 16.8-.8 3 3-.8L18.4 7.8l-2.2-2.2L5 16.8Z" />
+      <path d="m14.9 6.9 2.2 2.2" />
+    </svg>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 8.2h10l-.7 10.3H7.7L7 8.2Z" />
+      <path d="M5.8 8.2h12.4M9.2 8.2V5.6h5.6v2.6M10 11.5v4.3M14 11.5v4.3" />
+    </svg>
+  );
+}
+
 export default function ShijieChat() {
   const nav = useNavigate();
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState([]);
+  const [chatState, setChatState] = useState(loadChatState);
+  const [sessionsOpen, setSessionsOpen] = useState(false);
+  const [renamingId, setRenamingId] = useState("");
+  const [renameValue, setRenameValue] = useState("");
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -144,6 +336,32 @@ export default function ShijieChat() {
   const messagesRef = useRef(null);
   const imageInputRef = useRef(null);
   const documentInputRef = useRef(null);
+  const initialNoticeRef = useRef(chatState.notice);
+  const storageErrorShownRef = useRef(false);
+  const sessions = chatState.sessions;
+  const activeSession = sessions.find((session) => session.id === chatState.activeId)
+    || sessions[0];
+  const activeSessionId = activeSession?.id || "";
+  const messages = activeSession?.messages || [];
+
+  useEffect(() => {
+    if (!initialNoticeRef.current) return;
+    showToast(initialNoticeRef.current);
+    initialNoticeRef.current = "";
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SESSIONS_KEY, JSON.stringify(serializeSessions(sessions)));
+      window.localStorage.setItem(ACTIVE_SESSION_KEY, activeSessionId);
+      storageErrorShownRef.current = false;
+    } catch (error) {
+      if (!storageErrorShownRef.current) {
+        storageErrorShownRef.current = true;
+        showToast("本机存储空间不足，部分对话可能无法保存");
+      }
+    }
+  }, [sessions, activeSessionId]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -156,6 +374,7 @@ export default function ShijieChat() {
     const onKey = (event) => {
       if (event.key === "Escape") {
         if (previewImage) setPreviewImage(null);
+        else if (sessionsOpen) setSessionsOpen(false);
         else setOpen(false);
       }
     };
@@ -167,7 +386,7 @@ export default function ShijieChat() {
       document.documentElement.style.overflow = previousRootOverflow;
       document.documentElement.classList.remove("shijie-chat-open");
     };
-  }, [open, previewImage]);
+  }, [open, previewImage, sessionsOpen]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -177,17 +396,114 @@ export default function ShijieChat() {
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [open, messages, sending, error]);
+  }, [open, activeSessionId, messages, sending, error]);
 
-  const clearChat = () => {
-    if (sending) return;
-    setMessages([]);
+  const resetComposer = () => {
     setInput("");
     setError("");
     setImages([]);
     setDocumentAttachment(null);
     setPreviewImage(null);
+  };
+
+  const openChat = () => {
+    setError("");
+    setSessionsOpen(false);
+    setOpen(true);
+  };
+
+  const clearChat = () => {
+    if (sending || !activeSessionId) return;
+    const now = Date.now();
+    setChatState((current) => ({
+      ...current,
+      sessions: sortSessions(current.sessions.map((session) => (
+        session.id === activeSessionId
+          ? {
+            ...session,
+            title: NEW_SESSION_TITLE,
+            updatedAt: now,
+            messages: [],
+          }
+          : session
+      ))),
+      notice: "",
+    }));
+    resetComposer();
     inputRef.current?.focus();
+  };
+
+  const createNewSession = () => {
+    if (sending) return;
+    const nextSession = createSession();
+    const merged = sortSessions([...sessions, nextSession]);
+    const trimmed = merged.slice(0, MAX_SESSIONS);
+    setChatState({
+      sessions: trimmed,
+      activeId: nextSession.id,
+      notice: "",
+    });
+    resetComposer();
+    setSessionsOpen(false);
+    setRenamingId("");
+    if (merged.length > MAX_SESSIONS) {
+      showToast(`对话已达 ${MAX_SESSIONS} 个上限，已自动删除最旧对话`);
+    }
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const switchSession = (id) => {
+    if (sending || !id) return;
+    setChatState((current) => ({ ...current, activeId: id, notice: "" }));
+    resetComposer();
+    setSessionsOpen(false);
+    setRenamingId("");
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  const startRename = (session) => {
+    setRenamingId(session.id);
+    setRenameValue(session.title || NEW_SESSION_TITLE);
+  };
+
+  const finishRename = (id) => {
+    const title = String(renameValue || "").replace(/\s+/g, " ").trim();
+    if (title) {
+      const now = Date.now();
+      setChatState((current) => ({
+        ...current,
+        sessions: sortSessions(current.sessions.map((session) => (
+          session.id === id ? { ...session, title, updatedAt: now } : session
+        ))),
+        notice: "",
+      }));
+    }
+    setRenamingId("");
+    setRenameValue("");
+  };
+
+  const deleteSession = (session) => {
+    if (sending) return;
+    const title = session.title || NEW_SESSION_TITLE;
+    if (!window.confirm(`确定删除「${title}」？删除后不可恢复。`)) return;
+
+    const remaining = sortSessions(
+      sessions.filter((item) => item.id !== session.id),
+    );
+    const replacement = remaining.length ? remaining : [createSession()];
+    const wasActive = session.id === activeSessionId;
+    const nextActiveId = wasActive
+      ? replacement[0].id
+      : (replacement.some((item) => item.id === activeSessionId)
+        ? activeSessionId
+        : replacement[0].id);
+    setChatState({
+      sessions: replacement,
+      activeId: nextActiveId,
+      notice: "",
+    });
+    setRenamingId("");
+    if (wasActive) resetComposer();
   };
 
   const goSettings = () => {
@@ -247,7 +563,12 @@ export default function ShijieChat() {
 
   const send = async (rawText = input) => {
     const text = String(rawText || "").trim();
-    if ((!text && images.length === 0 && !documentAttachment) || sending || attachmentBusy) return;
+    if (
+      !activeSessionId
+      || (!text && images.length === 0 && !documentAttachment)
+      || sending
+      || attachmentBusy
+    ) return;
 
     if (!String(getLlm()?.key || "").trim()) {
       setError(`还没填 AI Key。去设置页填一下，就能和${AGENT_NAME}聊天了。`);
@@ -257,27 +578,57 @@ export default function ShijieChat() {
     const fallbackText = documentAttachment
       ? (images.length ? "请看看我发的图片，再读一下这份文档。" : "请读一下这份文档。")
       : "请看看这张图片。";
-    const next = [
+    const userText = text || fallbackText;
+    const next = keepRecentMessages([
       ...messages,
       {
         role: "user",
-        content: text || fallbackText,
+        content: userText,
         images,
         document: documentAttachment,
       },
-    ].slice(-40);
-    setMessages(next);
-    setInput("");
-    setImages([]);
-    setDocumentAttachment(null);
-    setError("");
+    ]);
+    const now = Date.now();
+    setChatState((current) => ({
+      ...current,
+      sessions: sortSessions(current.sessions.map((session) => (
+        session.id === activeSessionId
+          ? {
+            ...session,
+            title: session.title === NEW_SESSION_TITLE
+              ? titleFromText(userText)
+              : session.title,
+            updatedAt: now,
+            messages: next,
+          }
+          : session
+      ))),
+      notice: "",
+    }));
+    resetComposer();
     setSending(true);
     try {
       const reply = await chatWithAssistant(
         requestMessages(next),
         { web, thinking },
       );
-      setMessages((current) => [...current, { role: "assistant", content: reply }].slice(-40));
+      const repliedAt = Date.now();
+      setChatState((current) => ({
+        ...current,
+        sessions: sortSessions(current.sessions.map((session) => (
+          session.id === activeSessionId
+            ? {
+              ...session,
+              updatedAt: repliedAt,
+              messages: keepRecentMessages([
+                ...session.messages,
+                { role: "assistant", content: reply },
+              ]),
+            }
+            : session
+        ))),
+        notice: "",
+      }));
     } catch (cause) {
       const message = cause?.message || "暂时没连上，请稍后再试";
       setError(message);
@@ -300,10 +651,7 @@ export default function ShijieChat() {
       <button
         type="button"
         className="shijie-entry"
-        onClick={() => {
-          setError("");
-          setOpen(true);
-        }}
+        onClick={openChat}
         aria-haspopup="dialog"
         aria-label={`打开${AGENT_NAME}聊天`}
       >
@@ -329,11 +677,25 @@ export default function ShijieChat() {
           >
             <div className="shijie-panel-inner">
               <header className="shijie-header">
-                <div className="shijie-brand">
-                  <span className="shijie-avatar" aria-hidden="true">✦</span>
-                  <div>
-                    <h2 id="shijie-title">{AGENT_NAME}</h2>
-                    <p><span aria-hidden="true" />在线 · 随便聊，也能问数学</p>
+                <div className="shijie-header-main">
+                  <button
+                    type="button"
+                    className="shijie-sessions-toggle"
+                    onClick={() => setSessionsOpen((current) => !current)}
+                    aria-expanded={sessionsOpen}
+                    aria-controls="shijie-session-drawer"
+                    aria-label="打开对话列表"
+                    title="对话列表"
+                  >
+                    <ChatListIcon />
+                    <span>对话</span>
+                  </button>
+                  <div className="shijie-brand">
+                    <span className="shijie-avatar" aria-hidden="true">✦</span>
+                    <div>
+                      <h2 id="shijie-title">{AGENT_NAME}</h2>
+                      <p><span aria-hidden="true" />在线 · 随便聊，也能问数学</p>
+                    </div>
                   </div>
                 </div>
                 <div className="shijie-header-actions">
@@ -355,8 +717,120 @@ export default function ShijieChat() {
                 </div>
               </header>
 
+              {sessionsOpen && (
+                <>
+                  <button
+                    type="button"
+                    className="shijie-drawer-scrim"
+                    onClick={() => setSessionsOpen(false)}
+                    aria-label="关闭对话列表"
+                  />
+                  <aside
+                    id="shijie-session-drawer"
+                    className="shijie-session-drawer"
+                    aria-label="对话列表"
+                  >
+                    <div className="shijie-drawer-head">
+                      <div>
+                        <strong>对话</strong>
+                        <span>{sessions.length} / {MAX_SESSIONS}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSessionsOpen(false)}
+                        aria-label="关闭对话列表"
+                      >
+                        ×
+                      </button>
+                    </div>
+
+                    <div className="shijie-session-list">
+                      {sessions.map((session) => {
+                        const isActive = session.id === activeSessionId;
+                        const isRenaming = session.id === renamingId;
+                        return (
+                          <div
+                            className={`shijie-session-row${isActive ? " is-active" : ""}`}
+                            key={session.id}
+                          >
+                            {isRenaming ? (
+                              <input
+                                className="shijie-session-rename"
+                                value={renameValue}
+                                onChange={(event) => setRenameValue(event.target.value)}
+                                onBlur={() => finishRename(session.id)}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Enter") {
+                                    event.preventDefault();
+                                    finishRename(session.id);
+                                  }
+                                  if (event.key === "Escape") {
+                                    event.preventDefault();
+                                    setRenamingId("");
+                                    setRenameValue("");
+                                  }
+                                }}
+                                maxLength={40}
+                                aria-label="对话名称"
+                                autoFocus
+                              />
+                            ) : (
+                              <button
+                                type="button"
+                                className="shijie-session-main"
+                                onClick={() => switchSession(session.id)}
+                                disabled={sending}
+                                aria-current={isActive ? "page" : undefined}
+                              >
+                                <span title={session.title}>
+                                  {session.title || NEW_SESSION_TITLE}
+                                </span>
+                                <time dateTime={new Date(session.updatedAt).toISOString()}>
+                                  {relativeSessionTime(session.updatedAt)}
+                                </time>
+                              </button>
+                            )}
+                            <div className="shijie-session-actions">
+                              <button
+                                type="button"
+                                onClick={() => startRename(session)}
+                                disabled={sending || isRenaming}
+                                aria-label={`重命名「${session.title || NEW_SESSION_TITLE}」`}
+                                title="重命名"
+                              >
+                                <PencilIcon />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteSession(session)}
+                                disabled={sending}
+                                aria-label={`删除「${session.title || NEW_SESSION_TITLE}」`}
+                                title="删除"
+                              >
+                                <TrashIcon />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="shijie-drawer-foot">
+                      <button
+                        type="button"
+                        onClick={createNewSession}
+                        disabled={sending}
+                      >
+                        <span aria-hidden="true">+</span>
+                        新对话
+                      </button>
+                    </div>
+                  </aside>
+                </>
+              )}
+
               <div className="shijie-context">
-                <span className="shijie-context-note">对话只保存在当前页面，不写入账号</span>
+                <span className="shijie-context-note">对话只保存在本机，不写入账号</span>
                 <AiModeSwitches
                   thinking={thinking}
                   web={web}
