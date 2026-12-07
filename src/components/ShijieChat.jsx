@@ -380,6 +380,7 @@ export default function ShijieChat() {
   const messagesRef = useRef(null);
   const initialNoticeRef = useRef(chatState.notice);
   const storageErrorShownRef = useRef(false);
+  const externalKeyboardHeightRef = useRef(0);
   const sessions = chatState.sessions;
   const activeSession = sessions.find((session) => session.id === chatState.activeId)
     || sessions[0];
@@ -390,6 +391,36 @@ export default function ShijieChat() {
     if (!initialNoticeRef.current) return;
     showToast(initialNoticeRef.current);
     initialNoticeRef.current = "";
+  }, []);
+
+  useEffect(() => {
+    const previousKeyboardHandler = window.__gaoshuKeyboard;
+    const applyKeyboardHeight = (value) => {
+      const parsed = Number(value);
+      const height = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+      externalKeyboardHeightRef.current = height;
+      backdropRef.current?.style.setProperty(
+        "--shijie-external-keyboard-height",
+        `${height}px`,
+      );
+      window.requestAnimationFrame(() => {
+        if (messagesRef.current) {
+          messagesRef.current.scrollTop = messagesRef.current.scrollHeight;
+        }
+      });
+      return height;
+    };
+
+    window.__gaoshuKeyboard = applyKeyboardHeight;
+    return () => {
+      if (window.__gaoshuKeyboard === applyKeyboardHeight) {
+        if (previousKeyboardHandler) {
+          window.__gaoshuKeyboard = previousKeyboardHandler;
+        } else {
+          delete window.__gaoshuKeyboard;
+        }
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -451,6 +482,10 @@ export default function ShijieChat() {
       backdrop.style.setProperty("--shijie-viewport-top", `${viewportTop}px`);
       backdrop.style.setProperty("--shijie-viewport-height", `${viewportHeight}px`);
       backdrop.style.setProperty("--shijie-keyboard-height", `${keyboardHeight}px`);
+      backdrop.style.setProperty(
+        "--shijie-external-keyboard-height",
+        `${externalKeyboardHeightRef.current}px`,
+      );
 
       if (document.activeElement === inputRef.current) {
         window.requestAnimationFrame(() => {
@@ -525,26 +560,6 @@ export default function ShijieChat() {
     setError("");
     setSessionsOpen(false);
     setOpen(true);
-  };
-
-  const clearChat = () => {
-    if (sending || !activeSessionId) return;
-    const now = Date.now();
-    setChatState((current) => ({
-      ...current,
-      sessions: sortSessions(current.sessions.map((session) => (
-        session.id === activeSessionId
-          ? {
-            ...session,
-            title: NEW_SESSION_TITLE,
-            updatedAt: now,
-            messages: [],
-          }
-          : session
-      ))),
-      notice: "",
-    }));
-    resetComposer();
   };
 
   const createNewSession = () => {
@@ -956,13 +971,6 @@ export default function ShijieChat() {
                   </div>
                 </div>
                 <div className="shijie-header-actions">
-                  <button
-                    type="button"
-                    onClick={clearChat}
-                    disabled={sending || (!messages.length && !images.length && !documentAttachment)}
-                  >
-                    清空
-                  </button>
                   <button
                     type="button"
                     className="shijie-close"

@@ -902,6 +902,8 @@ export default function App() {
               <div className="footer-team-line">
                 <span>开发者：牟一诚</span>
                 <span aria-hidden="true">　·　</span>
+                <span>指导教师：韩邦合</span>
+                <span aria-hidden="true">　·　</span>
                 <button
                   type="button"
                   className="footer-team-toggle"

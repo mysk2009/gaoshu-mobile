@@ -537,6 +537,13 @@ html.shijie-chat-open {
 .shijie-messages {
   min-height: 0;
   padding: 14px max(14px, env(safe-area-inset-right)) 18px max(14px, env(safe-area-inset-left));
+  padding-bottom: calc(
+    18px
+    + max(
+      var(--shijie-keyboard-height, 0px),
+      var(--shijie-external-keyboard-height, 0px)
+    )
+  );
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -806,6 +813,18 @@ html.shijie-chat-open {
     max(12px, env(safe-area-inset-right))
     max(22px, env(safe-area-inset-bottom))
     max(12px, env(safe-area-inset-left));
+  transform: translateY(
+    calc(
+      -1
+      * max(
+        0px,
+        calc(
+          var(--shijie-external-keyboard-height, 0px)
+          - var(--shijie-keyboard-height, 0px)
+        )
+      )
+    )
+  );
   gap: 8px;
   border-top: 1px solid rgba(31, 58, 95, .09);
   background: rgba(255, 255, 255, .82);
