@@ -25,7 +25,6 @@ import Modal from "./components/Modal";
 import AdminGate from "./components/AdminGate";
 import SeedBanner from "./components/SeedBanner";
 import OverlapAudit from "./components/OverlapAudit";
-import DonateDialog from "./components/DonateDialog";
 import VisionModelSettings from "./components/VisionModelSettings";
 import CustomBackgroundLayer from "./components/CustomBackgroundLayer";
 import * as api from "./lib/api";
@@ -230,7 +229,7 @@ function MobileDock({ user, viewRole }) {
 }
 
 function Header({
-  user, viewRole, authReady, soundOn, onToggleSound, onSwitchViewRole, onOpenDonate,
+  user, viewRole, authReady, soundOn, onToggleSound, onSwitchViewRole,
 }) {
   const loc = useLocation();
   const navigate = useNavigate();
@@ -376,18 +375,6 @@ function Header({
             </svg>
             <span className="topbar-feedback-label">反馈</span>
           </button>
-          <button
-            type="button"
-            className="topbar-feedback"
-            aria-label="捐款支持"
-            onClick={onOpenDonate}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
-              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 20s-7-4.35-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.65 12 20 12 20z" />
-            </svg>
-            <span className="topbar-feedback-label">捐款</span>
-          </button>
           <NavLink
             to="/settings"
             className={({ isActive }) => `header-settings-link${isActive ? " active" : ""}`}
@@ -430,7 +417,6 @@ export default function App() {
   const [seedRetryBusy, setSeedRetryBusy] = useState(false);
   const [seedPollKey, setSeedPollKey] = useState(0);
   const [soundOn, setSoundOnState] = useState(isOn());
-  const [donateOpen, setDonateOpen] = useState(false);
   const [footerTeamOpen, setFooterTeamOpen] = useState(false);
   const seedDoneToastShown = useRef(false);
 
@@ -862,7 +848,6 @@ export default function App() {
           soundOn={soundOn}
           onToggleSound={toggleSound}
           onSwitchViewRole={switchViewRole}
-          onOpenDonate={() => setDonateOpen(true)}
         />
         <SeedBanner status={seedStatus} onRetry={retrySeed} retrying={seedRetryBusy} />
         <main className="page">
@@ -1023,7 +1008,6 @@ export default function App() {
         </Modal>
       )}
 
-      <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
     </Ctx.Provider>
   );
 }
