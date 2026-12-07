@@ -952,7 +952,7 @@ export default function App() {
                 运营
               </button>
             </nav>
-            <span className="footer-version">V1.9 · 2026-11-25</span>
+            <span className="footer-version">V2.0 · 2026-12-07</span>
           </div>
         </footer>
         <MobileDock user={user} viewRole={viewRole} />
