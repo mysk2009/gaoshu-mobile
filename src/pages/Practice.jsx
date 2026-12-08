@@ -98,6 +98,402 @@ const persistPracticeClock = (clock, snapshot) => {
   } catch (e) { /* 忽略本地存储异常 */ }
 };
 
+const examPreview = (value) => {
+  const text = String(value || "")
+    .replace(/\$+/g, "")
+    .replace(/\\[A-Za-z]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const chars = Array.from(text);
+  return chars.length > 86 ? `${chars.slice(0, 86).join("")}…` : text;
+};
+
+function ExamPaperBrowser({ userId, onStartPaper, onExportPaper }) {
+  const [papers, setPapers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
+  const [activePaper, setActivePaper] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [detailBusy, setDetailBusy] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    api.examPapers()
+      .then((data) => {
+        if (!alive) return;
+        setPapers(data.items || []);
+        setErr("");
+      })
+      .catch((error) => {
+        if (alive) setErr(error.message);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => { alive = false; };
+  }, []);
+
+  const openPaper = async (paper) => {
+    setActivePaper(paper);
+    setDetail(null);
+    setSelectedIds([]);
+    setDetailBusy(true);
+    setErr("");
+    try {
+      const data = await api.examPaperQuestions(paper.year, paper.paper);
+      setDetail(data);
+      setSelectedIds((data.items || []).map((item) => item.id));
+    } catch (error) {
+      setErr(error.message);
+    } finally {
+      setDetailBusy(false);
+    }
+  };
+
+  const startIds = (ids, source) => {
+    if (!Array.isArray(ids) || ids.length === 0) return;
+    onStartPaper(ids, source || `${activePaper?.year || ""} 年真题`);
+  };
+
+  if (loading) {
+    return <div className="notice exam-paper-loading">正在读取历年真题套卷…</div>;
+  }
+  if (err && !papers.length) {
+    return (
+      <div className="notice exam-paper-loading" style={{ borderLeftColor: "var(--bad)" }}>
+        {err}
+      </div>
+    );
+  }
+
+  const questionTotal = papers.reduce((sum, item) => sum + item.question_count, 0);
+  return (
+    <section className="exam-paper-browser" aria-label="历年真题套卷">
+      <div className="notice exam-paper-summary">
+        共 {papers.length} 套、{questionTotal} 道有年份标注的真题。按年份倒序排列，点一套即可勾题。
+      </div>
+      <div className="exam-paper-list">
+        {papers.map((paper) => {
+          const active = activePaper?.year === paper.year &&
+            activePaper?.paper === paper.paper;
+          return (
+            <button
+              key={`${paper.year}-${paper.paper}`}
+              type="button"
+              onClick={() => openPaper(paper)}
+              className={`exam-paper-button${active ? " is-active" : ""}`}
+              aria-pressed={active}
+            >
+              <span className="exam-paper-title">
+                <strong>{paper.year} 年</strong>
+                <span>{paper.paper}</span>
+              </span>
+              <span className="dim sm exam-paper-count">{paper.question_count} 题</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {activePaper && (
+        <div className="exam-paper-detail">
+          <div className="exam-paper-detail-head">
+            <div>
+              <div className="label">已打开</div>
+              <h2>{activePaper.year} 年 · {activePaper.paper}</h2>
+            </div>
+            <span className="tag">{detail?.count ?? activePaper.question_count} 道</span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setSelectedIds((detail?.items || []).map((item) => item.id))}
+            >
+              全选
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-quiet"
+              onClick={() => setSelectedIds([])}
+            >
+              全不选
+            </button>
+          </div>
+
+          {detailBusy && <div className="notice">正在取这套题…</div>}
+          {detail && (
+            <>
+              <div className="exam-question-list">
+                {detail.items.map((item, index) => {
+                  const checked = selectedIds.includes(item.id);
+                  return (
+                    <label
+                      key={item.id}
+                      className={`exam-question-row${checked ? " is-checked" : ""}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => setSelectedIds((current) => current.includes(item.id)
+                          ? current.filter((id) => id !== item.id)
+                          : [...current, item.id])}
+                      />
+                      <span className="exam-question-copy">
+                        <span className="exam-question-meta">
+                          <strong className="num">第 {index + 1} 题</strong>
+                          <span className="tag">{TYPE_LABEL[item.type] || item.type || "题目"}</span>
+                          <span className="tag">L{item.level}</span>
+                          <span className="dim xs">{item.kp_main || "未分类知识点"}</span>
+                          <span className="dim xs num">{item.id}</span>
+                        </span>
+                        <span className="exam-question-stem">{examPreview(item.stem)}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className="exam-paper-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={selectedIds.length === 0}
+                  onClick={() => startIds(
+                    detail.items.filter((item) => selectedIds.includes(item.id)).map((item) => item.id),
+                    `${activePaper.year} 年 · ${activePaper.paper}（选中 ${selectedIds.length} 道）`,
+                  )}
+                >
+                  练习选中的 {selectedIds.length} 道
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => startIds(
+                    detail.items.map((item) => item.id),
+                    `${activePaper.year} 年 · ${activePaper.paper}（整套）`,
+                  )}
+                >
+                  整套练习
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  onClick={() => onExportPaper(
+                    detail.items.map((item) => item.id),
+                    `${activePaper.year} 年 · ${activePaper.paper}`,
+                    userId,
+                  )}
+                >
+                  导出这套
+                </button>
+              </div>
+            </>
+          )}
+          {err && (
+            <div className="notice" style={{ borderLeftColor: "var(--bad)" }}>{err}</div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AiPaperComposer({ userId, onStartPaper, onExportPaper }) {
+  const llm = getLlm();
+  const [request, setRequest] = useState("");
+  const [timeBudget, setTimeBudget] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [result, setResult] = useState(null);
+
+  const run = async () => {
+    if (!request.trim()) {
+      setErr("先写一句组卷要求");
+      return;
+    }
+    if (!llm.key) {
+      setErr("请先在设置里配置 AI Key；组卷会真实调用模型");
+      return;
+    }
+    setBusy(true);
+    setErr("");
+    setResult(null);
+    try {
+      const budget = timeBudget === "" ? null : Math.max(0, Number(timeBudget) || 0);
+      const data = await api.aiExamPaper(
+        request.trim(),
+        budget,
+        llm.key,
+        llm.base,
+        llm.model,
+      );
+      setResult(data);
+    } catch (error) {
+      setErr(error.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const start = () => {
+    const ids = (result?.items || []).map((item) => item.id);
+    if (!ids.length) return;
+    const why = Object.fromEntries(
+      result.items.filter((item) => item.why).map((item) => [item.id, item.why]),
+    );
+    onStartPaper(ids, "AI 历年真题组卷", {
+      why,
+      notices: [
+        result.reduction_message,
+        `AI 选题理由：${result.selection_reason}`,
+      ].filter(Boolean),
+      aiMode: "ai",
+    });
+  };
+
+  return (
+    <section
+      className="ai-exam-composer"
+      aria-label="AI 自然语言组卷"
+      data-ai-paper-result={result ? JSON.stringify({
+        selected_count: result.selected_count,
+        total_estimated_minutes: result.total_estimated_minutes,
+        full_estimated_minutes: result.full_estimated_minutes,
+        difficulty_sequence: result.difficulty_sequence,
+        selection_reason: result.selection_reason,
+        model_calls: result.model_calls,
+        reduction_message: result.reduction_message,
+      }) : ""}
+    >
+      <div className="ai-exam-heading">
+        <div className="side-title">AI 自然语言组卷</div>
+        <span className="dim xs">真实调用当前 AI Key</span>
+      </div>
+      <textarea
+        className="textarea"
+        rows={4}
+        value={request}
+        placeholder="例：把 24 年和 25 年的考研真题加竞赛题，按从易到难排，保证 3 小时内做完"
+        onChange={(event) => setRequest(event.target.value)}
+      />
+      <div className="ai-exam-budget">
+        <label className="sm" htmlFor="ai-paper-budget">时间预算</label>
+        <input
+          id="ai-paper-budget"
+          className="input"
+          type="number"
+          min={0}
+          max={1440}
+          inputMode="numeric"
+          value={timeBudget}
+          placeholder="分钟，可留空"
+          onChange={(event) => setTimeBudget(event.target.value)}
+        />
+      </div>
+      <p className="dim xs ai-exam-key-note">
+        Key 复用「设置」里的 AI 配置（localStorage: gs_llm），不会随前端包发布。
+      </p>
+      {!llm.key && (
+        <div className="notice">
+          需要先在 <Link to="/settings" style={{ color: "var(--accent)" }}>设置</Link> 填 AI Key。
+        </div>
+      )}
+      {err && (
+        <div className="notice" style={{ borderLeftColor: "var(--bad)" }}>{err}</div>
+      )}
+      <button
+        type="button"
+        className="btn btn-primary ai-exam-run"
+        disabled={busy || !request.trim()}
+        onClick={run}
+      >
+        {busy ? "AI 正在解析并选题…" : "让 AI 组卷"}
+      </button>
+
+      {result && (
+        <div className="ai-exam-result">
+          <div className="ai-exam-tags">
+            <span className="tag">返回 {result.selected_count} 道</span>
+            <span className="tag">预计 {result.total_estimated_minutes} 分钟</span>
+            <span className="tag">模型调用 {result.model_calls} 次</span>
+          </div>
+          {result.criteria && (
+            <div className="dim xs ai-exam-criteria">
+              年份：{result.criteria.years?.length ? result.criteria.years.join("、") : "不限"}
+              {" · "}
+              来源：{result.criteria.sources?.length ? result.criteria.sources.join("、") : "不限"}
+              {" · "}
+              题型：{result.criteria.types?.length
+                ? result.criteria.types.map((type) => TYPE_LABEL[type] || type).join("、")
+                : "不限"}
+              {" · "}
+              排序：{{ easy_to_hard: "从易到难", hard_to_easy: "从难到易" }[
+                result.criteria.difficulty_order
+              ] || "按模型选题顺序"}
+              {" · "}
+              预算：{result.criteria.time_budget_minutes == null
+                ? "不限"
+                : `${result.criteria.time_budget_minutes} 分钟`}
+              {" · "}
+              题量：{result.criteria.requested_count} 道
+            </div>
+          )}
+          {result.reduction_message && (
+            <div className="notice" style={{ borderLeftColor: "var(--bad)" }}>
+              {result.reduction_message}
+            </div>
+          )}
+          <div className="notice ai-exam-reason">
+            <strong>AI 挑选理由：</strong>
+            {result.selection_reason}
+          </div>
+          {result.difficulty_sequence?.length > 0 && (
+            <div className="dim sm ai-exam-difficulty">
+              难度序列：{result.difficulty_sequence.map((level) => `L${level}`).join(" → ")}
+            </div>
+          )}
+          <div className="ai-exam-items">
+            {result.items.map((item, index) => (
+              <div className="ai-exam-item" key={item.id}>
+                <div className="exam-question-meta">
+                  <strong className="num">{index + 1}</strong>
+                  <span className="tag">{TYPE_LABEL[item.type] || item.type}</span>
+                  <span className="tag">L{item.level}</span>
+                  <span className="dim xs">{item.exam_year} · {item.exam_org}</span>
+                  <span className="dim xs">约 {item.estimated_minutes} 分钟</span>
+                </div>
+                <div className="sm ai-exam-preview">{examPreview(item.stem)}</div>
+                {item.why && <div className="dim xs">AI 理由：{item.why}</div>}
+              </div>
+            ))}
+          </div>
+          <div className="exam-paper-actions">
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!result.items?.length}
+              onClick={start}
+            >
+              开始练习
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!result.items?.length}
+              onClick={() => onExportPaper(
+                result.items.map((item) => item.id),
+                "AI 历年真题组卷",
+                userId,
+              )}
+            >
+              导出
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function Setup() {
   const { user, authExpired, toast } = useApp();
   const nav = useNavigate();
@@ -108,6 +504,7 @@ function Setup() {
   const [mode, setMode] = useState("profile");
   const [plan, setPlan] = useState("");
   const [custom, setCustom] = useState("");
+  const [exportDlg, setExportDlg] = useState(null);
   const [types, setTypes] = useState([]);
   const [levels, setLevels] = useState([]);
   const [sourceKw, setSourceKw] = useState("");
@@ -116,6 +513,24 @@ function Setup() {
   const [modeHelp, setModeHelp] = useState(false);
   const saved = getPractice();
   const llm = getLlm();
+
+  const startPaper = (ids, source, extra = {}) => {
+    if (!Array.isArray(ids) || !ids.length) return;
+    setPractice({
+      ids,
+      index: 0,
+      source,
+      why: extra.why || {},
+      notices: extra.notices || [],
+      aiMode: extra.aiMode || "",
+    });
+    nav(`/practice/${ids[0]}`);
+  };
+
+  const openPaperExport = (ids, title, userId) => {
+    if (!Array.isArray(ids) || !ids.length) return;
+    setExportDlg({ ids, title, userId });
+  };
 
   const start = async () => {
     setErr(""); setErrExpired(false);
@@ -282,7 +697,7 @@ function Setup() {
         <div className="side-title" style={{ margin: 0 }}>练习方式</div>
         <button
           type="button"
-          aria-label="三种练习方式的说明"
+          aria-label="四种练习方式的说明"
           aria-expanded={modeHelp}
           onClick={() => setModeHelp((value) => !value)}
           style={{
@@ -298,17 +713,39 @@ function Setup() {
           <div><strong>档案模式</strong>：按你的掌握度和错题来排，先补薄弱知识点。</div>
           <div><strong>计划模式</strong>：按考研、期末考、补考等用途自动带上来源和难度范围。</div>
           <div><strong>自定义模式</strong>：用一句话写题型、难度和数量要求，AI 从候选里挑。</div>
+          <div><strong>历年真题</strong>：按年份和卷别列套，可勾题、整套练习或导出。</div>
         </div>
       )}
-      <div className="practice-mode-grid" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {[["profile", "档案模式"], ["plan", "计划模式"], ["custom", "自定义模式"]].map(([key, label]) => (
+      <div className="practice-mode-grid">
+        {[
+          ["profile", "档案模式"],
+          ["plan", "计划模式"],
+          ["custom", "自定义模式"],
+          ["exam", "历年真题"],
+        ].map(([key, label]) => (
           <button key={key} type="button" className={`chip ${mode === key ? "on" : ""}`}
-            style={{ padding: "0 16px" }} onClick={() => switchMode(key)}>
+            onClick={() => switchMode(key)}>
             {label}
           </button>
         ))}
       </div>
 
+      {mode === "exam" && (
+        <div className="exam-mode-layout">
+          <ExamPaperBrowser
+            userId={user ? user.user_id : undefined}
+            onStartPaper={startPaper}
+            onExportPaper={openPaperExport}
+          />
+          <AiPaperComposer
+            userId={user ? user.user_id : undefined}
+            onStartPaper={startPaper}
+            onExportPaper={openPaperExport}
+          />
+        </div>
+      )}
+      {mode !== "exam" && (
+        <>
       {mode === "profile" && (
         <p className="dim" style={{ marginTop: 14 }}>
           系统会先补你掌握度低的点，再按难度窗口挑；不够就按题库现有的给你，不会凑重复题。
@@ -468,6 +905,17 @@ function Setup() {
         <Link className="btn btn-lg" to="/bank">回题库自己勾</Link>
         <Link className="btn btn-lg btn-quiet" to="/diagnostic">先做诊断卷（12 道）</Link>
       </div>
+        </>
+      )}
+      {exportDlg && (
+        <ExportDialog
+          ids={exportDlg.ids}
+          userId={exportDlg.userId}
+          title={exportDlg.title || "导出真题"}
+          onClose={() => setExportDlg(null)}
+          defaultMode="paper"
+        />
+      )}
     </div>
   );
 }

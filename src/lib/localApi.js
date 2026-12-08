@@ -25,6 +25,7 @@ import {
 import {
   CRISIS_INTERVENTION_PROMPT,
   CHAT_SCOPE_PROMPT,
+  composeExamPaper,
   explainQuestion,
   followupQuestion,
   pickQuestions,
@@ -123,6 +124,12 @@ function normalizeQuestion(raw) {
         : number(raw.level_fit, level),
     type: text(raw?.type) || "calc",
     source: text(raw?.source),
+    exam_year:
+      raw?.exam_year === null || raw?.exam_year === undefined || raw?.exam_year === ""
+        ? null
+        : number(raw.exam_year, 0),
+    exam_type: text(raw?.exam_type),
+    exam_org: text(raw?.exam_org),
     chapter,
     section: text(knowledge.section) || text(raw?.section) || chapter,
     origin: text(raw?.origin) || "official",
@@ -456,6 +463,72 @@ function hist(questions) {
     values[level].count += 1;
   });
   return values;
+}
+
+async function examPapers() {
+  const groups = new Map();
+  for (const question of await allQuestions()) {
+    if (!isVisible(question)) continue;
+    if (question.exam_year === null || !question.exam_org) continue;
+    const key = `${question.exam_year}\u0000${question.exam_org}`;
+    const current = groups.get(key) || {
+      year: question.exam_year,
+      paper: question.exam_org,
+      exam_type: question.exam_type || "",
+      question_count: 0,
+      first_question_id: question.id,
+    };
+    current.question_count += 1;
+    if (compareText(question.id, current.first_question_id) < 0) {
+      current.first_question_id = question.id;
+    }
+    if (!current.exam_type && question.exam_type) current.exam_type = question.exam_type;
+    groups.set(key, current);
+  }
+  const items = [...groups.values()].sort(
+    (left, right) =>
+      right.year - left.year ||
+      compareText(left.paper, right.paper),
+  );
+  return {
+    items,
+    total: items.length,
+    question_total: items.reduce((sum, item) => sum + item.question_count, 0),
+  };
+}
+
+async function examPaperQuestions(year, paper) {
+  const targetYear = number(year, 0);
+  const targetPaper = text(paper);
+  const typeOrder = { single: 0, judge: 1, truefalse: 1, blank: 2, calc: 3, proof: 4 };
+  const items = (await allQuestions())
+    .filter((question) =>
+      isVisible(question) &&
+      question.exam_year === targetYear &&
+      question.exam_org === targetPaper)
+    .sort((left, right) =>
+      (typeOrder[left.type] ?? 9) - (typeOrder[right.type] ?? 9) ||
+      left.level - right.level ||
+      compareText(left.id, right.id))
+    .map((question) => ({
+      id: question.id,
+      stem: question.stem,
+      type: question.type,
+      level: question.level,
+      kp_main: question.kp_main,
+      source: question.source,
+      exam_year: question.exam_year,
+      exam_type: question.exam_type,
+      exam_org: question.exam_org,
+    }));
+  if (!items.length) throw new Error("这套真题不存在或暂无可练题目");
+  return {
+    year: targetYear,
+    paper: targetPaper,
+    title: `${targetYear} 年 · ${targetPaper}`,
+    count: items.length,
+    items,
+  };
 }
 
 function chapterOrder(name) {
@@ -990,6 +1063,10 @@ async function localRequest(path, options = {}) {
     return (await getMeta("clientState")) || {};
   }
   if (pathname === "/api/topics") return topics();
+  if (pathname === "/api/exam-papers") return examPapers();
+  if (pathname === "/api/exam-papers/questions") {
+    return examPaperQuestions(query.year, query.paper);
+  }
   if (pathname === "/api/questions" && method === "GET") return listQuestions(query, options.headers);
   if (pathname === "/api/questions" && method === "POST") {
     const question = normalizeQuestion({
@@ -1360,6 +1437,19 @@ async function localRequest(path, options = {}) {
       request,
       undefined,
       body.thinking === true,
+    );
+  }
+  if (pathname === "/api/ai/exam-paper") {
+    const candidates = (await allQuestions())
+      .filter((question) => isVisible(question) && question.exam_year !== null)
+      .sort((left, right) =>
+        right.exam_year - left.exam_year ||
+        left.level - right.level ||
+        compareText(left.id, right.id));
+    return composeExamPaper(
+      String(body.request || ""),
+      body.time_budget_minutes,
+      candidates,
     );
   }
   if (pathname === "/api/ai/profile_text") {

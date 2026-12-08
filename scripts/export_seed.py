@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Export rendered desktop questions to the mobile seed file.
+"""Export rendered questions to the mobile seed file.
 
 Usage:
     python scripts/export_seed.py
-    python scripts/export_seed.py --source-root D:/gaoshu-recommender
-    python scripts/export_seed.py --version 2026-12-03.2
+    python scripts/export_seed.py --database "%LOCALAPPDATA%/GaoshuTiku/data/questions.db"
+    python scripts/export_seed.py --include-deleted --version 2026-12-08.1
 
 The mobile application only reads the generated files under ``public/``.
 Image files are static assets and must be placed in ``public/images/`` before
@@ -25,9 +25,11 @@ from typing import Any
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SOURCE_ROOT = Path(
+LOCAL_APP_DATA = Path(os.environ.get("LOCALAPPDATA", ""))
+DEFAULT_DATABASE_PATH = LOCAL_APP_DATA / "GaoshuTiku" / "data" / "questions.db"
+DEFAULT_KNOWLEDGE_PATH = Path(
     os.environ.get("GAOSHU_RECOMMENDER_ROOT", r"D:\gaoshu-recommender")
-)
+) / "data" / "knowledge_points.json"
 SEED_PATH = PROJECT_ROOT / "public" / "seed-questions.json"
 VERSION_PATH = PROJECT_ROOT / "public" / "seed-version.json"
 IMAGES_PATH = PROJECT_ROOT / "public" / "images"
@@ -36,15 +38,26 @@ IMAGES_PATH = PROJECT_ROOT / "public" / "images"
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--source-root",
+        "--database",
         type=Path,
-        default=DEFAULT_SOURCE_ROOT,
-        help="Desktop recommender root containing data/questions.db",
+        default=DEFAULT_DATABASE_PATH,
+        help="Questions database. Defaults to %%LOCALAPPDATA%%/GaoshuTiku/data/questions.db",
+    )
+    parser.add_argument(
+        "--knowledge",
+        type=Path,
+        default=DEFAULT_KNOWLEDGE_PATH,
+        help="Desktop knowledge point mapping JSON",
     )
     parser.add_argument(
         "--version",
         default="",
         help="Explicit seed version. Defaults to YYYY-MM-DD.<sequence>.",
+    )
+    parser.add_argument(
+        "--include-deleted",
+        action="store_true",
+        help="Include rows whose deleted_at is set. Used only for an explicit export contract.",
     )
     return parser.parse_args()
 
@@ -117,19 +130,21 @@ def next_version(existing: dict[str, Any], sha256: str, explicit: str) -> str:
     return f"{today}.{sequence}"
 
 
-def load_rows(database_path: Path) -> list[sqlite3.Row]:
+def load_rows(database_path: Path, include_deleted: bool) -> list[sqlite3.Row]:
     connection = sqlite3.connect(
         f"file:{database_path.as_posix()}?mode=ro",
         uri=True,
     )
     connection.row_factory = sqlite3.Row
     try:
+        deleted_clause = "" if include_deleted else " AND deleted_at IS NULL"
         return connection.execute(
-            """
+            f"""
             SELECT id, stem, options, answer, solution, type, level,
-                   kp_main, source, kp_rel, images
+                   kp_main, source, kp_rel, images,
+                   exam_year, exam_type, exam_org, deleted_at
             FROM questions
-            WHERE proof_state = 'rendered' AND deleted_at IS NULL
+            WHERE proof_state = 'rendered'{deleted_clause}
             ORDER BY id
             """
         ).fetchall()
@@ -139,9 +154,8 @@ def load_rows(database_path: Path) -> list[sqlite3.Row]:
 
 def main() -> None:
     args = parse_args()
-    source_root = args.source_root.resolve()
-    database_path = source_root / "data" / "questions.db"
-    knowledge_path = source_root / "data" / "knowledge_points.json"
+    database_path = args.database.resolve()
+    knowledge_path = args.knowledge.resolve()
 
     if not database_path.is_file():
         raise SystemExit(f"找不到源题库：{database_path}")
@@ -149,7 +163,7 @@ def main() -> None:
         raise SystemExit(f"找不到知识点映射：{knowledge_path}")
 
     knowledge_points = json.loads(knowledge_path.read_text(encoding="utf-8"))
-    rows = load_rows(database_path)
+    rows = load_rows(database_path, args.include_deleted)
     missing_chapters: set[str] = set()
     referenced_images: set[str] = set()
     questions: list[dict[str, Any]] = []
@@ -177,6 +191,10 @@ def main() -> None:
                 "source": str(row["source"] or ""),
                 "tags": parse_json_array(row["kp_rel"]),
                 "images": images,
+                "exam_year": int(row["exam_year"]) if row["exam_year"] is not None else None,
+                "exam_type": str(row["exam_type"] or ""),
+                "exam_org": str(row["exam_org"] or ""),
+                "deleted_at": row["deleted_at"],
             }
         )
 
@@ -219,7 +237,7 @@ def main() -> None:
     VERSION_PATH.write_text(version_content, encoding="utf-8")
 
     question_with_images = sum(bool(question["images"]) for question in questions)
-    print(f"已导出 {len(questions)} 道可见题到 {SEED_PATH}")
+    print(f"已导出 {len(questions)} 道题到 {SEED_PATH}")
     print(f"带图题 {question_with_images} 道，引用图片 {len(referenced_images)} 个文件")
     print(f"版本 {version}，sha256 {digest}")
 

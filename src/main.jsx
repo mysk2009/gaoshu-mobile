@@ -19,7 +19,9 @@ import "./styles/ai-controls.css";
 import "./styles/shijie-chat.css";
 import "./styles/scratchpad.css";
 import "./styles/tablet-layout.css";
+import "./styles/exam-mode.css";
 import "./styles/print.css";
+import "./styles/exam-mode-final.css";
 import App from "./App";
 
 window.__gaoshuDeferredInstallPrompt = null;

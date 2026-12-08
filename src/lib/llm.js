@@ -780,3 +780,248 @@ export async function pickQuestions(
     return { mode: 'rules', fallback: true, code: 'llm_error', picked: [] }
   }
 }
+
+function examQuestionMinutes(candidate) {
+  const base = {
+    single: 2,
+    judge: 2,
+    truefalse: 2,
+    blank: 3,
+    calc: 6,
+    proof: 8,
+  }[String(candidate?.type || 'calc')] || 6
+  const level = Math.max(0, Math.min(5, Number(candidate?.level) || 0))
+  return Math.max(1, Math.min(25, base + level))
+}
+
+function examBudgetText(minutes) {
+  const total = Math.max(0, Number.parseInt(minutes, 10) || 0)
+  if (total >= 60) {
+    const hours = Math.floor(total / 60)
+    const rest = total % 60
+    return `${hours} 小时${rest ? ` ${rest} 分钟` : ''}`
+  }
+  return `${total} 分钟`
+}
+
+function parseModelJson(content) {
+  const text = String(content || '')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '')
+  try {
+    return JSON.parse(text)
+  } catch {
+    const start = text.indexOf('{')
+    const end = text.lastIndexOf('}')
+    if (start >= 0 && end > start) return JSON.parse(text.slice(start, end + 1))
+    throw new Error('模型没有返回可解析的组卷 JSON')
+  }
+}
+
+function requestTimeBudget(request) {
+  const value = String(request || '')
+  const minutes = value.match(/(\d+(?:\.\d+)?)\s*(?:分钟|min(?:ute)?s?)/i)
+  if (minutes) return Math.max(0, Math.min(1440, Math.round(Number(minutes[1]))))
+  const hours = value.match(/(\d+(?:\.\d+)?)\s*(?:小时|h(?:ou)?rs?)/i)
+  if (hours) return Math.max(0, Math.min(1440, Math.round(Number(hours[1]) * 60)))
+  return null
+}
+
+/**
+ * Compose an exam paper from locally held year-tagged questions. The model
+ * parses the request, picks and explains candidates; a deterministic pass then
+ * enforces the time budget so the displayed count always matches the estimate.
+ */
+export async function composeExamPaper(
+  request,
+  timeBudgetMinutes,
+  candidates,
+  signal,
+) {
+  const config = readLlmConfig()
+  if (!config.key) throw new Error('请先在设置里配置 AI Key，再让 AI 组卷')
+
+  const briefRequest = Array.from(String(request || '').trim()).slice(0, 1000).join('')
+  if (!briefRequest) throw new Error('先写一句组卷要求')
+
+  const byId = new Map()
+  const candidateRows = []
+  for (const candidate of Array.isArray(candidates) ? candidates.slice(0, 500) : []) {
+    const id = String(candidate?.id || '').trim()
+    if (!id || byId.has(id) || candidate?.exam_year === null || candidate?.exam_year === undefined) {
+      continue
+    }
+    const row = {
+      id,
+      type: String(candidate.type || 'calc'),
+      level: Math.max(0, Math.min(5, Number(candidate.level) || 0)),
+      kp: String(candidate.kp || candidate.kp_main || ''),
+      year: Number(candidate.exam_year) || null,
+      exam_type: String(candidate.exam_type || ''),
+      paper: String(candidate.exam_org || ''),
+      estimated_minutes: examQuestionMinutes(candidate),
+      stem: Array.from(String(candidate.stem || '')).slice(0, 72).join(''),
+    }
+    byId.set(id, { ...candidate, ...row })
+    candidateRows.push(row)
+  }
+  if (!candidateRows.length) {
+    throw new Error('题库里没有符合条件且有年份标注的真题')
+  }
+
+  const suppliedBudget = timeBudgetMinutes === null ||
+    timeBudgetMinutes === undefined ||
+    String(timeBudgetMinutes).trim() === ''
+    ? null
+    : Math.max(0, Math.min(1440, Number(timeBudgetMinutes) || 0))
+  const requestBudget = requestTimeBudget(briefRequest)
+  const budgetHint = suppliedBudget ?? requestBudget
+
+  const systemPrompt = [
+    MATH_ASSISTANT_SYSTEM_PROMPT,
+    '你是高数组卷助手。只输出严格 JSON 对象，不要 Markdown 或额外文字。',
+    '所有 picked.id 必须来自候选列表；不要杜撰题目。',
+  ].join('\n')
+  const userPrompt = [
+    `用户原话：${briefRequest}`,
+    budgetHint === null
+      ? '时间预算：用户未指定。'
+      : `时间预算：${budgetHint} 分钟。必须按用户要求尽量挑满题数，不要因预算主动少挑；系统会在选题后按预计耗时减题。`,
+    '先解析硬条件：年份、来源（考研/竞赛及卷别）、题型、数量、从易到难或从难到易。',
+    '候选（只能从这些 id 里挑）：',
+    JSON.stringify(candidateRows),
+    '输出 JSON 结构：',
+    '{"criteria":{"years":[],"sources":[],"types":[],"difficulty_order":"easy_to_hard|hard_to_easy|as_requested","requested_count":20,"time_budget_minutes":null,"summary":"..."},"reasoning":"为什么这样选、按什么顺序排","picked":[{"id":"候选id","why":"具体理由，25字内"}]}',
+    'picked 的顺序就是做题顺序。候选足够时尽量挑满 requested_count，最多 50 道。',
+  ].join('\n\n')
+
+  const base = validatedBase(config.base)
+  const response = await fetch(`${base}/chat/completions`, {
+    method: 'POST',
+    signal,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${config.key}`,
+    },
+    body: JSON.stringify({
+      model: config.model || DEFAULT_LLM_MODEL,
+      stream: false,
+      temperature: 0.2,
+      response_format: { type: 'json_object' },
+      messages: [
+        { role: 'system', content: withMobileSafety(systemPrompt) },
+        { role: 'user', content: userPrompt },
+      ],
+    }),
+  })
+  if (!response.ok) throw await chatRequestError(response)
+  const data = await response.json()
+  const parsed = parseModelJson(data?.choices?.[0]?.message?.content)
+  if (!Array.isArray(parsed?.picked)) throw new Error('模型返回缺少 picked 数组')
+
+  const rawCriteria = parsed.criteria && typeof parsed.criteria === 'object'
+    ? parsed.criteria
+    : {}
+  const requestedMatch = briefRequest.match(/(\d+)\s*(?:道|题)/)
+  const requestedCount = Math.max(
+    1,
+    Math.min(
+      50,
+      Number.parseInt(rawCriteria.requested_count, 10) ||
+        Number.parseInt(requestedMatch?.[1], 10) ||
+        20,
+    ),
+  )
+  const parsedBudget = rawCriteria.time_budget_minutes === null ||
+    rawCriteria.time_budget_minutes === undefined ||
+    rawCriteria.time_budget_minutes === ''
+    ? null
+    : Math.max(0, Math.min(1440, Number(rawCriteria.time_budget_minutes) || 0))
+  const budget = suppliedBudget ?? requestBudget ?? parsedBudget
+  const criteria = {
+    years: Array.isArray(rawCriteria.years)
+      ? rawCriteria.years.map((year) => Number(year)).filter(Number.isFinite)
+      : [],
+    sources: Array.isArray(rawCriteria.sources)
+      ? rawCriteria.sources.map(String).filter(Boolean)
+      : [],
+    types: Array.isArray(rawCriteria.types)
+      ? rawCriteria.types.map(String).filter(Boolean)
+      : [],
+    difficulty_order: ['easy_to_hard', 'hard_to_easy', 'as_requested'].includes(
+      rawCriteria.difficulty_order,
+    )
+      ? rawCriteria.difficulty_order
+      : 'as_requested',
+    requested_count: requestedCount,
+    time_budget_minutes: budget,
+    summary: Array.from(String(rawCriteria.summary || '')).slice(0, 240).join(''),
+    raw_request: briefRequest,
+  }
+
+  const picked = []
+  const seen = new Set()
+  for (const entry of parsed.picked) {
+    const id = String(entry?.id || '').trim()
+    const source = byId.get(id)
+    if (!source || seen.has(id)) continue
+    seen.add(id)
+    picked.push({
+      ...source,
+      estimated_minutes: examQuestionMinutes(source),
+      why: Array.from(String(entry?.why || '')).slice(0, 100).join(''),
+    })
+    if (picked.length >= requestedCount) break
+  }
+  if (!picked.length) {
+    throw new Error('模型没有从符合条件真题中选出可用题目，请换个说法再试')
+  }
+
+  if (criteria.difficulty_order === 'easy_to_hard') {
+    picked.sort((left, right) =>
+      left.level - right.level || String(left.id).localeCompare(String(right.id)))
+  } else if (criteria.difficulty_order === 'hard_to_easy') {
+    picked.sort((left, right) =>
+      right.level - left.level || String(left.id).localeCompare(String(right.id)))
+  }
+
+  const fullMinutes = picked.reduce((sum, item) => sum + item.estimated_minutes, 0)
+  let kept = picked
+  let reductionMessage = ''
+  if (budget !== null) {
+    let remaining = Math.max(0, Number(budget) || 0)
+    kept = []
+    for (const item of picked) {
+      if (item.estimated_minutes > remaining) break
+      kept.push(item)
+      remaining -= item.estimated_minutes
+    }
+    if (kept.length < picked.length) {
+      const total = kept.reduce((sum, item) => sum + item.estimated_minutes, 0)
+      reductionMessage =
+        `为控制在 ${examBudgetText(budget)}内，已从 ${picked.length} 道减到 ` +
+        `${kept.length} 道；预计用时 ${total} 分钟。`
+    }
+  }
+
+  const totalMinutes = kept.reduce((sum, item) => sum + item.estimated_minutes, 0)
+  const reasoning = Array.from(String(parsed.reasoning || '')).slice(0, 1200).join('') ||
+    '模型按用户给出的年份、来源、题型与难度顺序从真题候选中选题。'
+  return {
+    mode: 'ai',
+    fallback: false,
+    criteria,
+    items: kept,
+    requested_count: requestedCount,
+    original_count: picked.length,
+    selected_count: kept.length,
+    full_estimated_minutes: fullMinutes,
+    total_estimated_minutes: totalMinutes,
+    reduction_message: reductionMessage,
+    reduced: Boolean(reductionMessage),
+    difficulty_sequence: kept.map((item) => Number(item.level) || 0),
+    selection_reason: reasoning,
+    model_calls: 1,
+  }
+}

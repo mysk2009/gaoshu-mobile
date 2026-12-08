@@ -1,0 +1,297 @@
+/* Four practice modes stay on one row even on 320px phones. */
+.practice-mode-grid {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: stretch;
+  gap: 4px !important;
+  width: 100%;
+  min-width: 0;
+}
+
+.practice-mode-grid > .chip {
+  flex: 1 1 0 !important;
+  width: 0;
+  min-width: 0 !important;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 1px !important;
+  justify-content: center;
+  font-size: 11px !important;
+  line-height: 1;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+
+.exam-mode-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  margin-top: 22px;
+}
+
+.exam-paper-browser,
+.ai-exam-composer {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.exam-paper-browser {
+  padding: 14px;
+}
+
+.exam-paper-loading {
+  margin-top: 20px;
+}
+
+.exam-paper-summary {
+  margin-bottom: 12px;
+  line-height: 1.7;
+}
+
+.exam-paper-list {
+  display: grid;
+  gap: 8px;
+  max-height: 520px;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.exam-paper-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.exam-paper-button.is-active {
+  border-color: var(--accent);
+  background: rgba(42, 102, 125, .06);
+}
+
+.exam-paper-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.exam-paper-title strong {
+  font-size: 14px;
+}
+
+.exam-paper-title span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.exam-paper-count {
+  white-space: nowrap;
+}
+
+.exam-paper-detail {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.exam-paper-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.exam-paper-detail-head > div {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+
+.exam-paper-detail h2 {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.exam-question-list {
+  display: grid;
+  gap: 8px;
+  max-height: 480px;
+  overflow: auto;
+  margin-top: 14px;
+  padding-right: 2px;
+}
+
+.exam-question-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.exam-question-row.is-checked {
+  border-color: var(--accent);
+  background: rgba(42, 102, 125, .05);
+}
+
+.exam-question-row input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+}
+
+.exam-question-copy,
+.exam-question-meta,
+.exam-question-stem {
+  min-width: 0;
+}
+
+.exam-question-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 7px;
+}
+
+.exam-question-stem {
+  display: block;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.exam-paper-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.exam-paper-actions .btn {
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+
+.ai-exam-composer {
+  align-self: start;
+  padding: 14px;
+}
+
+.ai-exam-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-exam-heading .side-title {
+  margin: 0;
+}
+
+.ai-exam-composer .textarea {
+  margin-top: 10px;
+}
+
+.ai-exam-budget {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.ai-exam-budget .input {
+  width: 132px;
+  min-width: 0;
+  height: 38px;
+}
+
+.ai-exam-key-note,
+.ai-exam-difficulty {
+  margin: 8px 0 0;
+  line-height: 1.65;
+}
+
+.ai-exam-run {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.ai-exam-result {
+  margin-top: 16px;
+}
+
+.ai-exam-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-exam-criteria {
+  margin-top: 8px;
+  line-height: 1.7;
+}
+
+.ai-exam-reason {
+  margin-top: 10px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.ai-exam-items {
+  display: grid;
+  gap: 7px;
+  max-height: 400px;
+  overflow: auto;
+  margin-top: 12px;
+  padding-right: 2px;
+}
+
+.ai-exam-item {
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.ai-exam-preview {
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+@media (max-width: 340px) {
+  .practice-mode-grid > .chip {
+    font-size: 11px !important;
+    gap: 0;
+  }
+
+  .exam-paper-browser,
+  .ai-exam-composer {
+    padding: 11px;
+    border-radius: 14px;
+  }
+
+  .exam-paper-button {
+    padding: 9px 10px;
+  }
+}

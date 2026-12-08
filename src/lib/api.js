@@ -171,6 +171,9 @@ export const saveClientState = (state) => post("/api/client_state", state);
 
 // ------------------------------------------------------------------ 题库
 export const topics = () => get("/api/topics");
+export const examPapers = () => get("/api/exam-papers");
+export const examPaperQuestions = (year, paper) =>
+  get("/api/exam-papers/questions", { year, paper });
 export const questions = (params) => get("/api/questions", params);
 export const question = (id, headers) => get(`/api/questions/${id}`, undefined, headers);
 export const similarQuestions = (id, limit = 0) =>
@@ -286,6 +289,12 @@ export const aiRecommend = (
   post(
     "/api/ai/recommend",
     { candidates, profile_summary: summary, want, thinking },
+    aiHeaders(key, base, model),
+  );
+export const aiExamPaper = (request, timeBudgetMinutes, key, base, model) =>
+  post(
+    "/api/ai/exam-paper",
+    { request, time_budget_minutes: timeBudgetMinutes },
     aiHeaders(key, base, model),
   );
 export const aiProfileText = (userId, key, base, model, thinking = false) =>

@@ -141,23 +141,9 @@ export async function mergeSeedQuestions(list, seedVersion) {
     existingQuestions.map((question) => [String(question.id), question]),
   )
   const missing = uniqueQuestions.filter((question) => !existingIds.has(String(question.id)))
-  const imageUpdates = uniqueQuestions.flatMap((question) => {
-    const existing = existingById.get(String(question.id))
-    if (!existing) return []
-    const nextImages = Array.isArray(question.images)
-      ? question.images.map(String).filter(Boolean)
-      : []
-    const currentImages = Array.isArray(existing.images)
-      ? existing.images.map(String).filter(Boolean)
-      : []
-    if (
-      nextImages.length === currentImages.length &&
-      nextImages.every((image, index) => image === currentImages[index])
-    ) {
-      return []
-    }
-    return [{ id: String(question.id), images: nextImages }]
-  })
+  const refreshes = uniqueQuestions.filter((question) => (
+    existingIds.has(String(question.id))
+  ))
   let preservedRemote = 0
   for (const id of existingIds) {
     if (remoteIds.has(id)) preservedRemote += 1
@@ -178,19 +164,16 @@ export async function mergeSeedQuestions(list, seedVersion) {
       // after the read transaction.
       writeQuestionsStore.add(question)
     }
-    for (const update of imageUpdates) {
-      const request = writeQuestionsStore.get(update.id)
-      request.onsuccess = () => {
-        const existing = request.result
-        if (!existing) return
-        // Only refresh the seed-managed image field. Keep local edits to the
-        // question body and all practice records intact.
-        writeQuestionsStore.put({
-          ...existing,
-          images: update.images,
-          has_image: update.images.length > 0,
-        })
-      }
+    for (const question of refreshes) {
+      const existing = existingById.get(String(question.id))
+      // A seed version change is an explicit content refresh. Re-import the
+      // complete seed row so fields added in a newer schema reach existing
+      // IndexedDB users; local-only fields are preserved.
+      writeQuestionsStore.put({
+        ...existing,
+        ...question,
+        has_image: Array.isArray(question.images) && question.images.length > 0,
+      })
     }
     metaStore.put({ key: 'seeded', value: 1 })
     metaStore.put({ key: 'questionCount', value: afterCount })
@@ -205,7 +188,7 @@ export async function mergeSeedQuestions(list, seedVersion) {
       beforeCount,
       afterCount,
       added: missing.length,
-      imagesUpdated: imageUpdates.length,
+      refreshed: refreshes.length,
       preservedRemote,
       localOnly: beforeCount - preservedRemote,
     }

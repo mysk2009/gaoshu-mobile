@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "export:seed": "python scripts/export_seed.py"
+    "export:seed": "python scripts/export_seed.py --include-deleted"
   },
   "dependencies": {
     "html2canvas": "^1.4.1",
