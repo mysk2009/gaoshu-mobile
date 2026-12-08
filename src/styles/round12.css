@@ -294,6 +294,22 @@
     box-shadow: 0 -12px 28px -24px rgba(23, 63, 72, .5);
   }
 
+  /*
+   * The footer is a later sibling of .page and has the same stacking level.
+   * When it reaches the fixed action bar, its background and text paint over
+   * the buttons. Reserve the whole fixed stack after the footer so its rect
+   * ends above the action bar at maximum scroll.
+   */
+  :root body:has(.practice-question-page.has-practice-actions) .footer {
+    margin-bottom:
+      calc(
+        var(--practice-fixed-actions-height, 0px)
+        + var(--dock-space)
+        + var(--dock-clearance)
+        + 8px
+      );
+  }
+
   :root body .page .practice-question-page .practice-bottom-actions .btn {
     min-width: 0;
     height: 44px !important;
