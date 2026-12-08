@@ -22,6 +22,7 @@ import "./styles/tablet-layout.css";
 import "./styles/exam-mode.css";
 import "./styles/print.css";
 import "./styles/exam-mode-final.css";
+import "./styles/mobile-exam-fold.css";
 import App from "./App";
 
 window.__gaoshuDeferredInstallPrompt = null;

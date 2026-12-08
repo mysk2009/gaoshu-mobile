@@ -5,6 +5,7 @@ import { NavLink, Route, Routes, useLocation, useNavigate } from "react-router-d
 import Bank from "./pages/Bank";
 import Workbench from "./pages/Workbench";
 import Practice from "./pages/Practice";
+import ExamYearPage from "./pages/ExamYearPage";
 import Diagnostic from "./pages/Diagnostic";
 import Profile from "./pages/Profile";
 import Leaderboard from "./pages/Leaderboard";
@@ -943,6 +944,7 @@ export default function App() {
             <Route path="/home" element={<Workbench />} />
             <Route path="/bank" element={<Bank />} />
             <Route path="/practice/:id" element={<Practice />} />
+            <Route path="/exam/:year" element={<ExamYearPage />} />
             <Route path="/diagnostic" element={<Diagnostic />} />
             <Route path="/me" element={<Profile />} />
             <Route path="/leaderboard" element={<Leaderboard />} />

@@ -108,6 +108,141 @@ const examPreview = (value) => {
   return chars.length > 86 ? `${chars.slice(0, 86).join("")}…` : text;
 };
 
+const MOBILE_EXAM_BREAKPOINT = "(max-width: 767px)";
+
+function useMobileExamLayout() {
+  const [matches, setMatches] = useState(() => (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(MOBILE_EXAM_BREAKPOINT).matches
+  ));
+
+  useEffect(() => {
+    const query = window.matchMedia(MOBILE_EXAM_BREAKPOINT);
+    const sync = () => setMatches(query.matches);
+    sync();
+    query.addEventListener?.("change", sync);
+    return () => query.removeEventListener?.("change", sync);
+  }, []);
+
+  return matches;
+}
+
+function groupExamPapersByYear(papers) {
+  const groups = new Map();
+  papers.forEach((paper) => {
+    const year = Number(paper.year);
+    if (!Number.isFinite(year)) return;
+    const current = groups.get(year) || {
+      year,
+      questionCount: 0,
+      papers: [],
+    };
+    current.questionCount += Number(paper.question_count) || 0;
+    current.papers.push(paper);
+    groups.set(year, current);
+  });
+  return [...groups.values()].sort((left, right) => right.year - left.year);
+}
+
+function MobileExamYearBrowser() {
+  const [papers, setPapers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState("");
+  const [olderOpen, setOlderOpen] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    api.examPapers()
+      .then((data) => {
+        if (!alive) return;
+        setPapers(data.items || []);
+        setErr("");
+      })
+      .catch((error) => {
+        if (alive) setErr(error.message);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => { alive = false; };
+  }, []);
+
+  const yearGroups = useMemo(() => groupExamPapersByYear(papers), [papers]);
+  const recentYears = yearGroups.slice(0, 4);
+  const olderYears = yearGroups.slice(4);
+  const olderPaperCount = Math.max(0, papers.length - recentYears.length);
+
+  if (loading) {
+    return <div className="notice exam-paper-loading">正在整理历年真题年份…</div>;
+  }
+  if (err && !papers.length) {
+    return (
+      <div className="notice exam-paper-loading" style={{ borderLeftColor: "var(--bad)" }}>
+        {err}
+      </div>
+    );
+  }
+
+  const renderYearCard = (group) => (
+    <Link
+      key={group.year}
+      to={`/exam/${group.year}`}
+      className="mobile-exam-year-card"
+      data-exam-year={group.year}
+      aria-label={`${group.year} 年，共 ${group.questionCount} 题，${group.papers.length} 个卷别`}
+    >
+      <span className="mobile-exam-year-number">
+        <strong>{group.year}</strong>
+        <span>年</span>
+      </span>
+      <span className="mobile-exam-year-stats">
+        <span><b>{group.questionCount}</b> 道题</span>
+        <span><b>{group.papers.length}</b> 个卷别</span>
+      </span>
+      <span className="mobile-exam-year-arrow" aria-hidden="true">›</span>
+    </Link>
+  );
+
+  return (
+    <section className="mobile-exam-year-browser" aria-label="历年真题年份">
+      <div className="notice exam-paper-summary">
+        共 {papers.length} 套、{" "}
+        {papers.reduce((sum, paper) => sum + (Number(paper.question_count) || 0), 0)} 道
+        有年份标注的真题。默认显示最近 4 年，点年份查看该年全部题目。
+      </div>
+      <div className="mobile-exam-year-list">
+        {recentYears.map(renderYearCard)}
+      </div>
+      {olderYears.length > 0 && (
+        <>
+          <button
+            type="button"
+            className="mobile-exam-older-toggle"
+            aria-expanded={olderOpen}
+            aria-controls="mobile-exam-older-years"
+            onClick={() => setOlderOpen((open) => !open)}
+          >
+            <span>{olderOpen ? "收起更早年份" : `展开更早年份（${olderPaperCount} 年）`}</span>
+            <span aria-hidden="true">{olderOpen ? "▲" : "▼"}</span>
+          </button>
+          <div
+            id="mobile-exam-older-years"
+            className="mobile-exam-year-list mobile-exam-older-years"
+            hidden={!olderOpen}
+            data-open={olderOpen ? "true" : "false"}
+          >
+            {olderYears.map(renderYearCard)}
+          </div>
+        </>
+      )}
+      {err && (
+        <div className="notice" style={{ borderLeftColor: "var(--bad)" }}>{err}</div>
+      )}
+    </section>
+  );
+}
+
 function ExamPaperBrowser({ userId, onStartPaper, onExportPaper }) {
   const [papers, setPapers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -389,9 +524,6 @@ function AiPaperComposer({ userId, onStartPaper, onExportPaper }) {
           onChange={(event) => setTimeBudget(event.target.value)}
         />
       </div>
-      <p className="dim xs ai-exam-key-note">
-        Key 复用「设置」里的 AI 配置（localStorage: gs_llm），不会随前端包发布。
-      </p>
       {!llm.key && (
         <div className="notice">
           需要先在 <Link to="/settings" style={{ color: "var(--accent)" }}>设置</Link> 填 AI Key。
@@ -497,11 +629,17 @@ function AiPaperComposer({ userId, onStartPaper, onExportPaper }) {
 function Setup() {
   const { user, authExpired, toast } = useApp();
   const nav = useNavigate();
+  const location = useLocation();
+  const mobileExamLayout = useMobileExamLayout();
   const [n, setN] = useState(8);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [errExpired, setErrExpired] = useState(false);
-  const [mode, setMode] = useState("profile");
+  const [mode, setMode] = useState(() => (
+    new URLSearchParams(location.search || "").get("mode") === "exam"
+      ? "exam"
+      : "profile"
+  ));
   const [plan, setPlan] = useState("");
   const [custom, setCustom] = useState("");
   const [exportDlg, setExportDlg] = useState(null);
@@ -674,6 +812,15 @@ function Setup() {
     setLevels([]);
     setSourceKw("");
     setEasyFirst(false);
+    if (mobileExamLayout) {
+      const params = new URLSearchParams(location.search || "");
+      if (key === "exam") params.set("mode", "exam");
+      else params.delete("mode");
+      nav({
+        pathname: "/practice/start",
+        search: params.toString() ? `?${params.toString()}` : "",
+      }, { replace: true });
+    }
   };
 
   const choosePlan = (value) => {
@@ -732,11 +879,15 @@ function Setup() {
 
       {mode === "exam" && (
         <div className="exam-mode-layout">
-          <ExamPaperBrowser
-            userId={user ? user.user_id : undefined}
-            onStartPaper={startPaper}
-            onExportPaper={openPaperExport}
-          />
+          {mobileExamLayout ? (
+            <MobileExamYearBrowser />
+          ) : (
+            <ExamPaperBrowser
+              userId={user ? user.user_id : undefined}
+              onStartPaper={startPaper}
+              onExportPaper={openPaperExport}
+            />
+          )}
           <AiPaperComposer
             userId={user ? user.user_id : undefined}
             onStartPaper={startPaper}

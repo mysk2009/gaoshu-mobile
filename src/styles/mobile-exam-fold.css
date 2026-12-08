@@ -1,0 +1,320 @@
+/* Mobile-only year folding. Desktop keeps the pre-existing paper browser. */
+.mobile-exam-year-browser {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.mobile-exam-year-list {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+}
+
+.mobile-exam-year-card {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 72px;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    linear-gradient(135deg, rgba(42, 102, 125, .075), transparent 58%),
+    var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  overflow: hidden;
+}
+
+.mobile-exam-year-card:active {
+  border-color: var(--accent);
+  transform: scale(.995);
+}
+
+.mobile-exam-year-number {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  min-width: 76px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.mobile-exam-year-number strong {
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 31px;
+  font-weight: 700;
+  line-height: .95;
+  letter-spacing: -.045em;
+}
+
+.mobile-exam-year-number > span {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mobile-exam-year-stats {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.mobile-exam-year-stats > span {
+  white-space: nowrap;
+}
+
+.mobile-exam-year-stats b {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.mobile-exam-year-arrow {
+  color: var(--accent);
+  font-size: 26px;
+  line-height: 1;
+}
+
+.mobile-exam-older-toggle {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin: 12px 0;
+  padding: 11px 13px;
+  border: 1px dashed var(--line-2, var(--line));
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.mobile-exam-older-years[hidden] {
+  display: none !important;
+}
+
+.exam-year-page {
+  padding-bottom: calc(var(--gs-mobile-dock-height, 69px) + 28px);
+}
+
+.exam-year-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  margin-bottom: 18px;
+}
+
+.exam-year-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.exam-year-back > span {
+  font-size: 25px;
+  line-height: .8;
+}
+
+.exam-year-hero {
+  padding: 18px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, rgba(42, 102, 125, .09), transparent 62%),
+    var(--paper);
+}
+
+.exam-year-hero .h1 {
+  margin: 4px 0;
+  font-size: clamp(34px, 11vw, 48px);
+  line-height: 1;
+}
+
+.exam-year-hero p {
+  margin: 8px 0 0;
+  line-height: 1.65;
+}
+
+.exam-year-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+}
+
+.exam-year-toolbar .btn {
+  min-width: 0;
+}
+
+.exam-year-toolbar-bottom {
+  margin-top: 18px;
+}
+
+.exam-year-groups {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+.exam-year-group {
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.exam-year-group-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 10px;
+}
+
+.exam-year-group-head > div {
+  min-width: 0;
+}
+
+.exam-year-group-head h2 {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.exam-year-question-list {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+}
+
+.exam-year-question {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.exam-year-question.is-checked {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+  background: rgba(42, 102, 125, .045);
+}
+
+.exam-year-question input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+}
+
+.exam-year-question-copy {
+  display: block;
+  min-width: 0;
+}
+
+.exam-year-question-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.exam-year-question-meta > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.exam-year-stem {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  min-width: 0;
+  margin-top: 6px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+@media (max-width: 767px) {
+  .mobile-exam-year-browser {
+    padding: 12px;
+  }
+
+  .exam-year-page {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+@media (max-width: 340px) {
+  .mobile-exam-year-browser {
+    padding: 10px;
+    border-radius: 14px;
+  }
+
+  .mobile-exam-year-card {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .mobile-exam-year-number {
+    min-width: 66px;
+  }
+
+  .mobile-exam-year-number strong {
+    font-size: 27px;
+  }
+
+  .mobile-exam-year-stats {
+    gap: 3px 8px;
+    font-size: 11px;
+  }
+
+  .mobile-exam-year-arrow {
+    font-size: 22px;
+  }
+
+  .exam-year-toolbar {
+    padding: 9px;
+  }
+
+  .exam-year-toolbar .btn {
+    flex: 1 1 calc(50% - 8px);
+  }
+}
