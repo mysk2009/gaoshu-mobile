@@ -57,6 +57,16 @@ function Settings() {
 const DISCLAIMER_KEY = "gs_disclaimer_ok";
 const DISCLAIMER_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const LOCAL_ENTRY = "http://127.0.0.1:8000";
+const FLOATING_BOTTOM_SELECTOR = [
+  "[data-floating-bottom]",
+  ".practice-bottom-actions",
+  ".scratchpad-fab",
+  ".shijie-entry",
+  ".auto-dismiss-status",
+  ".toast",
+  "#gaoshu-sw-update-notice",
+].join(",");
+const FLOATING_FOOTER_GAP = 8;
 let disclaimerAcknowledgedThisSession = false;
 let disclaimerStorageUnavailable = false;
 
@@ -449,6 +459,83 @@ export default function App() {
   const [adminInput, setAdminInput] = useState("");
   const nav = useNavigate();
   const loc = useLocation();
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const mobile = window.matchMedia("(max-width: 820px)");
+    let frame = 0;
+    let appliedLift = 0;
+
+    const applyLift = (nextLift) => {
+      const normalized = Math.round(Math.max(0, nextLift) * 1000) / 1000;
+      if (normalized === appliedLift) return;
+      appliedLift = normalized;
+      root.style.setProperty("--floating-anchor-lift", `${normalized}px`);
+    };
+
+    const update = () => {
+      frame = 0;
+      if (!mobile.matches) {
+        applyLift(0);
+        return;
+      }
+
+      const footer = document.querySelector(".footer");
+      if (!footer) {
+        applyLift(0);
+        return;
+      }
+
+      const footerTop = footer.getBoundingClientRect().top;
+      let nextLift = 0;
+      document.querySelectorAll(FLOATING_BOTTOM_SELECTOR).forEach((element) => {
+        if (getComputedStyle(element).position !== "fixed") return;
+        const rect = element.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const baseBottom = rect.bottom + appliedLift;
+        nextLift = Math.max(
+          nextLift,
+          baseBottom - (footerTop - FLOATING_FOOTER_GAP),
+        );
+      });
+      applyLift(nextLift);
+    };
+
+    const schedule = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(update);
+    };
+
+    root.style.setProperty("--floating-anchor-lift", "0px");
+    appliedLift = 0;
+    update();
+
+    const mutations = new MutationObserver(schedule);
+    mutations.observe(document.body, { childList: true, subtree: true });
+    const resize = new ResizeObserver(schedule);
+    const footer = document.querySelector(".footer");
+    if (footer) resize.observe(footer);
+    resize.observe(document.body);
+
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    window.visualViewport?.addEventListener("scroll", schedule, { passive: true });
+    window.visualViewport?.addEventListener("resize", schedule);
+    mobile.addEventListener?.("change", schedule);
+    document.fonts?.ready.then(schedule).catch(() => {});
+
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      mutations.disconnect();
+      resize.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      window.visualViewport?.removeEventListener("scroll", schedule);
+      window.visualViewport?.removeEventListener("resize", schedule);
+      mobile.removeEventListener?.("change", schedule);
+      root.style.setProperty("--floating-anchor-lift", "0px");
+    };
+  }, [loc.pathname]);
 
   useEffect(() => {
     const KEY = "gaoshu.autoUploadDate";

@@ -540,10 +540,6 @@ function Question({ id }) {
     const syncHeight = () => {
       const height = Math.ceil(actions.getBoundingClientRect().height);
       page.style.setProperty("--practice-fixed-actions-height", `${height}px`);
-      document.documentElement.style.setProperty(
-        "--practice-fixed-actions-height",
-        `${height}px`,
-      );
     };
 
     syncHeight();
@@ -559,7 +555,6 @@ function Question({ id }) {
       window.removeEventListener("resize", syncHeight);
       window.visualViewport?.removeEventListener("resize", syncHeight);
       page.style.removeProperty("--practice-fixed-actions-height");
-      document.documentElement.style.removeProperty("--practice-fixed-actions-height");
     };
   }, [phase, result, total, idx]);
 
@@ -1127,7 +1122,12 @@ function Question({ id }) {
           {/* AI 面板：做对了立刻出现；做错了必须先选错因，选完才出现 */}
           {(result === "right" || (result === "wrong" && !!errorType)) && <AiPanel questionId={q.id} />}
 
-          <div ref={bottomActionsRef} className="practice-bottom-actions" aria-label="题目操作">
+          <div
+            ref={bottomActionsRef}
+            className="practice-bottom-actions"
+            data-floating-bottom
+            aria-label="题目操作"
+          >
             {result && (
               <button type="button" className="btn btn-primary btn-lg practice-next-action" onClick={next}
                 disabled={saving}>

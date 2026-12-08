@@ -343,6 +343,7 @@ export default function Scratchpad({ questionId }) {
         <button
           type="button"
           className="scratchpad-fab"
+          data-floating-bottom
           aria-label="打开演算纸"
           title="打开演算纸"
           onClick={() => {

@@ -31,6 +31,7 @@ export default function AutoDismissStatus({ children, className = "" }) {
   return (
     <div
       className={classes}
+      data-floating-bottom
       role="status"
       aria-live="polite"
     >

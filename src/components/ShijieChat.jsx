@@ -922,6 +922,7 @@ export default function ShijieChat() {
       <button
         type="button"
         className="shijie-entry"
+        data-floating-bottom
         onClick={openChat}
         aria-haspopup="dialog"
         aria-label={`打开${AGENT_NAME}聊天`}
