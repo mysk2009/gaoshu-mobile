@@ -1160,12 +1160,14 @@
 }
 
 .mastery-name {
-  overflow: hidden;
+  overflow: visible;
   color: #293b34;
   font-size: 13px;
   font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .mastery-track {

@@ -729,10 +729,11 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 }
 .mastery-name {
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   color: var(--ink-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .mastery-track { display: block; width: 100%; min-width: 0; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
 .mastery-fill { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
@@ -2276,9 +2277,11 @@ body {
 
 .mastery-name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .mastery-track {

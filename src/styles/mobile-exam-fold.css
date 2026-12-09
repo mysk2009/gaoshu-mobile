@@ -384,3 +384,24 @@
     flex: 1 1 calc(50% - 8px);
   }
 }
+@media (max-width: 559px) {
+  .mastery-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+  }
+
+  .mastery-name {
+    grid-column: 1 / -1;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .mastery-track {
+    grid-column: 1;
+  }
+
+  .mastery-value {
+    grid-column: 2;
+  }
+}
