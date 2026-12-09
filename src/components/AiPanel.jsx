@@ -89,8 +89,10 @@ const AI_STYLES = `
   display: flex; max-width: 100%; min-width: 0; margin-top: 12px;
 }
 @keyframes ai-enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
-@media (max-width: 640px) {
-  .ai-bubble { padding: 10px 12px; }
+@media (max-width: 820px) {
+  .ai-turn-ai { max-width: 100%; }
+  .ai-bubble { padding: 9px 10px; }
+  .ai-bubble .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
   .ai-variant-card { padding: 10px 12px; }
   .ai-panel-controls { width: 100%; }
 }

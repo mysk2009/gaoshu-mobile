@@ -26,7 +26,9 @@ import {
 } from "../lib/options";
 import { playForTarget } from "../lib/sound";
 
-const SIZES = [8, 10, 15, 20, 30];
+const MAX_PRACTICE_QUESTIONS = 60;
+const PRACTICE_LIMIT_NOTICE = "题数最多 60 道，已自动改为 60 道";
+const SIZES = [8, 10, 15, 20, 30, 60];
 const ERRORS = ["不会", "算错", "看错题", "没时间"];
 const TYPE_LABEL = {
   single: "选择题",
@@ -673,8 +675,8 @@ function Setup() {
   const start = async () => {
     setErr(""); setErrExpired(false);
     const wantN = Number.parseInt(n, 10);
-    if (!Number.isFinite(wantN) || wantN < 8 || wantN > 50) {
-      setErr("题数填 8 到 50 之间");
+    if (!Number.isFinite(wantN) || wantN < 8 || wantN > MAX_PRACTICE_QUESTIONS) {
+      setErr(`题数填 8 到 ${MAX_PRACTICE_QUESTIONS} 之间`);
       return;
     }
     if (mode === "plan" && !plan.trim()) {
@@ -930,21 +932,31 @@ function Setup() {
           type="number"
           inputMode="numeric"
           min={8}
-          max={50}
+          max={MAX_PRACTICE_QUESTIONS}
           value={n}
           style={{ width: 92, height: 38, flex: "0 0 92px", textAlign: "center" }}
           onChange={(event) => {
             const raw = event.target.value;
             if (raw === "") { setN(""); return; }
             const value = Number.parseInt(raw, 10);
-            setN(Number.isFinite(value) ? Math.min(50, Math.max(1, value)) : "");
+            if (Number.isFinite(value) && value > MAX_PRACTICE_QUESTIONS) {
+              setN(MAX_PRACTICE_QUESTIONS);
+              setErr(PRACTICE_LIMIT_NOTICE);
+              return;
+            }
+            setN(Number.isFinite(value) ? Math.max(1, value) : "");
           }}
           onBlur={() => {
             const value = Number.parseInt(n, 10);
-            setN(Number.isFinite(value) ? Math.min(50, Math.max(8, value)) : 8);
+            if (Number.isFinite(value) && value > MAX_PRACTICE_QUESTIONS) {
+              setN(MAX_PRACTICE_QUESTIONS);
+              setErr(PRACTICE_LIMIT_NOTICE);
+              return;
+            }
+            setN(Number.isFinite(value) ? Math.max(8, value) : 8);
           }}
         />
-        <span className="dim sm">道（8–50）</span>
+        <span className="dim sm">道（8–60）</span>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {SIZES.map((s) => (
@@ -1038,7 +1050,7 @@ function Setup() {
           {err}
           {(errExpired || authExpired) ? (
             <Link to="/login" className="btn btn-sm" style={{ marginLeft: 10 }}>去登录</Link>
-          ) : (
+          ) : err !== PRACTICE_LIMIT_NOTICE && (
             <button type="button" className="btn btn-sm" style={{ marginLeft: 10 }} onClick={start}>重试</button>
           )}
         </div>

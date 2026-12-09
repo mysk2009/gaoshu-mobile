@@ -8,6 +8,64 @@ const INLINE = new RegExp(
 const MATH_SLOT_OPEN = "\uE000";
 const MATH_SLOT_CLOSE = "\uE001";
 
+function isEscaped(input, index) {
+  let backslashes = 0;
+  for (let cursor = index - 1; cursor >= 0 && input[cursor] === "\\"; cursor -= 1) {
+    backslashes += 1;
+  }
+  return backslashes % 2 === 1;
+}
+
+/**
+ * Collapse whitespace inside complete $...$ / $$...$$ formulas before the
+ * Markdown block splitter runs. Ordinary paragraph newlines remain intact,
+ * and parseBlocks only calls this after fenced code has been removed.
+ */
+export function collapseFormulaNewlines(input) {
+  const source = String(input ?? "");
+  let output = "";
+  let cursor = 0;
+
+  while (cursor < source.length) {
+    if (source[cursor] !== "$" || isEscaped(source, cursor)) {
+      output += source[cursor];
+      cursor += 1;
+      continue;
+    }
+
+    const width = source.slice(cursor, cursor + 2) === "$$" ? 2 : 1;
+    let closing = cursor + width;
+    while (closing < source.length) {
+      if (source[closing] === "$" && !isEscaped(source, closing)) {
+        if (width === 1 && source[closing + 1] === "$") {
+          closing += 2;
+          continue;
+        }
+        if (width === 2 && source.slice(closing, closing + 2) !== "$$") {
+          closing += 1;
+          continue;
+        }
+        break;
+      }
+      closing += 1;
+    }
+
+    if (closing >= source.length) {
+      output += source[cursor];
+      cursor += 1;
+      continue;
+    }
+
+    const end = closing + width;
+    output += source
+      .slice(cursor, end)
+      .replace(/[ \t]*\r?\n[ \t]*/g, " ");
+    cursor = end;
+  }
+
+  return output;
+}
+
 function protectDisplayMath(input) {
   const formulas = [];
   const source = String(input).replace(
@@ -199,7 +257,9 @@ export function parseBlocks(input) {
 
   const flushText = () => {
     if (!textLines.length) return;
-    const protectedMath = protectDisplayMath(textLines.join("\n"));
+    const protectedMath = protectDisplayMath(
+      collapseFormulaNewlines(textLines.join("\n")),
+    );
     const parsed = parseNonCodeBlocks(normalizeLatex(protectedMath.source));
     blocks.push(...restoreBlockMath(parsed, protectedMath.formulas));
     textLines = [];

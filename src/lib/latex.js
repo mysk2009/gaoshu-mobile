@@ -690,5 +690,10 @@ export function plainMathFallback(value) {
 export function renderFormulaPart(part) {
   const rendered = renderLatex(part.tex, part.display);
   if (rendered.ok) return rendered;
+  console.error("[formula] KaTeX render failed", {
+    tex: part.tex,
+    display: part.display,
+    error: rendered.error,
+  });
   return { ...rendered, fallback: plainMathFallback(part.value) };
 }

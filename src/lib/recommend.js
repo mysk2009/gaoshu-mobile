@@ -526,7 +526,7 @@ export function clampN(value) {
   }
   if (!Number.isFinite(number)) return 8
   if (number < 8) return 8
-  if (number > 50) return 50
+  if (number > 60) return 60
   return number
 }
 
