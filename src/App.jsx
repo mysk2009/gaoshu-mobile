@@ -944,6 +944,7 @@ export default function App() {
             <Route path="/home" element={<Workbench />} />
             <Route path="/bank" element={<Bank />} />
             <Route path="/practice/:id" element={<Practice />} />
+            <Route path="/exam/:year/:paper" element={<ExamYearPage />} />
             <Route path="/exam/:year" element={<ExamYearPage />} />
             <Route path="/diagnostic" element={<Diagnostic />} />
             <Route path="/me" element={<Profile />} />

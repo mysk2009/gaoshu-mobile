@@ -183,6 +183,75 @@
   gap: 16px;
 }
 
+.exam-paper-cards {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.exam-paper-card {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 14px 15px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background:
+    linear-gradient(135deg, rgba(42, 102, 125, .07), transparent 60%),
+    var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  overflow: hidden;
+}
+
+.exam-paper-card:active {
+  border-color: var(--accent);
+  transform: scale(.995);
+}
+
+.exam-paper-card-copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.exam-paper-card-copy strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.exam-paper-card-subtitle {
+  width: fit-content;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.exam-paper-card-count {
+  color: var(--ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.exam-paper-card-arrow {
+  color: var(--accent);
+  font-size: 28px;
+  line-height: 1;
+}
+
+.exam-paper-hero .h1 {
+  overflow-wrap: anywhere;
+  font-size: clamp(27px, 8.5vw, 42px);
+  line-height: 1.15;
+}
+
 .exam-year-group {
   min-width: 0;
   padding: 13px;
@@ -259,12 +328,9 @@
 }
 
 .exam-year-stem {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  display: block;
   min-width: 0;
   margin-top: 6px;
-  overflow: hidden;
   overflow-wrap: anywhere;
   color: var(--ink-2);
   font-size: 13px;
