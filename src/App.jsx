@@ -270,8 +270,8 @@ function Header({
         >
           <span className="brand-mark" aria-hidden="true">∫</span>
           <span className="brand-name">
-            <span className="brand-name-wide">大学数学学科题目推荐系统</span>
-            <span className="brand-name-compact">高数题库</span>
+            <span className="brand-name-wide">一人一档高等数学练习推荐系统</span>
+            <span className="brand-name-compact">一人一档高等数学练习推荐系统</span>
           </span>
           <span className="brand-sub">同济八版 · 上册</span>
         </NavLink>
@@ -1027,7 +1027,7 @@ export default function App() {
                 运营
               </button>
             </nav>
-            <span className="footer-version">V2.0 · 2026-12-07</span>
+            <span className="footer-version">V1.0 · 2026-12-07</span>
           </div>
         </footer>
         <MobileDock user={user} viewRole={viewRole} />

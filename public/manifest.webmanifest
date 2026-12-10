@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "高数题库",
-  "short_name": "高数",
-  "description": "手机端高数题库，支持本地作答、错题复习与 AI 讲解。",
+  "name": "一人一档高等数学练习推荐系统",
+  "short_name": "高数练习",
+  "description": "手机端一人一档高等数学练习推荐系统，支持本地作答、错题复习与 AI 讲解。",
   "lang": "zh-CN",
   "start_url": "/",
   "scope": "/",

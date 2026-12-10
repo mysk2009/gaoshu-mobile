@@ -235,7 +235,7 @@ export default function ExportDialog({ ids = [], title = "导出 PDF", userId, o
         blank,
         title: mode === "answer"
           ? "高等数学 · 答案卷"
-          : "大学数学学科题目推荐系统 · 练习单",
+          : "一人一档高等数学练习推荐系统 · 练习单",
       });
     } catch (e) {
       play("warn");
