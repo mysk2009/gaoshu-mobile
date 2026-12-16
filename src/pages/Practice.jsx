@@ -173,7 +173,7 @@ function MobileExamYearBrowser() {
   const yearGroups = useMemo(() => groupExamPapersByYear(papers), [papers]);
   const recentYears = yearGroups.slice(0, 4);
   const olderYears = yearGroups.slice(4);
-  const olderPaperCount = Math.max(0, papers.length - recentYears.length);
+  const olderYearCount = olderYears.length;
 
   if (loading) {
     return <div className="notice exam-paper-loading">正在整理历年真题年份…</div>;
@@ -225,7 +225,7 @@ function MobileExamYearBrowser() {
             aria-controls="mobile-exam-older-years"
             onClick={() => setOlderOpen((open) => !open)}
           >
-            <span>{olderOpen ? "收起更早年份" : `展开更早年份（${olderPaperCount} 年）`}</span>
+            <span>{olderOpen ? "收起更早年份" : `展开更早年份（${olderYearCount} 年）`}</span>
             <span aria-hidden="true">{olderOpen ? "▲" : "▼"}</span>
           </button>
           <div
