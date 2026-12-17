@@ -535,7 +535,7 @@ export default function Settings() {
           class_code: classCode,
           device_uuid: getSyncDeviceUuid(),
           nickname: user.nickname,
-          app_version: "1.5",
+          app_version: "1.0",
           student_no: studentNo,
           real_name: realName,
           attempts,

@@ -109,7 +109,13 @@
 
 @media (max-width: 380px) {
   .brand-name {
-    display: none !important;
+    display: block !important;
+    max-width: 118px !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
   }
 
   .header-role-switch a {

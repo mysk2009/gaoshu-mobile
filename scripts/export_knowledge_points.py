@@ -90,9 +90,8 @@ def main() -> None:
         )
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(
-        json.dumps(existing, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+    output.write_bytes(
+        (json.dumps(existing, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     )
     print(f"DATABASE_KP={len(names)}")
     print(f"SOURCE={source}")

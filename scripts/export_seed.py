@@ -233,8 +233,8 @@ def main() -> None:
     ) + "\n"
 
     SEED_PATH.parent.mkdir(parents=True, exist_ok=True)
-    SEED_PATH.write_text(seed_content, encoding="utf-8")
-    VERSION_PATH.write_text(version_content, encoding="utf-8")
+    SEED_PATH.write_bytes(seed_content.encode("utf-8"))
+    VERSION_PATH.write_bytes(version_content.encode("utf-8"))
 
     question_with_images = sum(bool(question["images"]) for question in questions)
     print(f"已导出 {len(questions)} 道题到 {SEED_PATH}")

@@ -39,6 +39,7 @@ import { submitToTeacher } from "./lib/qbankSubmit";
 import { useQbankAutoRefresh } from "./lib/useQbankAutoRefresh";
 import { bindGlobal, isOn, setOn as setSoundOn } from "./lib/sound";
 import { MOBILE_APP_VERSION, openFeedback } from "./lib/feedback";
+import { safeLocalStorage } from "./lib/safeStorage";
 import {
   ROLE, roleLabel, roleOf, canEnterTeacherView, defaultViewRole, resolveViewRole,
 } from "./lib/roles";
@@ -74,7 +75,7 @@ let disclaimerStorageUnavailable = false;
 function shouldShowDisclaimer() {
   if (disclaimerStorageUnavailable) return !disclaimerAcknowledgedThisSession;
   try {
-    const savedAt = localStorage.getItem(DISCLAIMER_KEY);
+    const savedAt = safeLocalStorage.getItem(DISCLAIMER_KEY);
     const acknowledgedAt = Date.parse(savedAt || "");
     const age = Date.now() - acknowledgedAt;
     return !(Number.isFinite(acknowledgedAt) && age >= 0 && age < DISCLAIMER_TTL_MS);
@@ -542,7 +543,7 @@ export default function App() {
     const KEY = "gaoshu.autoUploadDate";
     const today = new Date().toISOString().slice(0, 10);
     try {
-      if (localStorage.getItem(KEY) === today) return undefined;
+      if (safeLocalStorage.getItem(KEY) === today) return undefined;
     } catch (e) {
       /* 隐私模式下无法读取日期，仍按本次打开尝试一次 */
     }
@@ -550,7 +551,7 @@ export default function App() {
       if (!user) return;
       try {
         const res = await submitToTeacher({ user });
-        if (res?.ok) localStorage.setItem(KEY, today);
+        if (res?.ok) safeLocalStorage.setItem(KEY, today);
       } catch (e) {
         /* 启动自动上传静默失败，不打扰界面 */
       }
@@ -877,9 +878,9 @@ export default function App() {
   // 免得老师必须先点「进入班级看板」才等到冷启动结束。
   useEffect(() => {
     const WARM_KEY = "gs_cloud_warm_at";
-    const last = Number(window.localStorage.getItem(WARM_KEY) || 0);
+    const last = Number(safeLocalStorage.getItem(WARM_KEY) || 0);
     if (Date.now() - last < 10 * 60 * 1000) return;
-    window.localStorage.setItem(WARM_KEY, String(Date.now()));
+    safeLocalStorage.setItem(WARM_KEY, String(Date.now()));
     api.cloudWarmup().catch(() => {});
   }, []);
 
@@ -1059,7 +1060,7 @@ export default function App() {
               onClick={() => {
                 disclaimerAcknowledgedThisSession = true;
                 try {
-                  localStorage.setItem(DISCLAIMER_KEY, new Date().toISOString());
+                  safeLocalStorage.setItem(DISCLAIMER_KEY, new Date().toISOString());
                 } catch (e) {
                   // 本地存储不可用时仍允许关闭；本次会话内不再重复弹出。
                 }

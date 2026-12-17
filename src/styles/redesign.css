@@ -146,6 +146,10 @@
 }
 
 .wb-inline-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-top: 14px;
   padding: 12px 14px;
   border: 1px solid #ecd2cf;

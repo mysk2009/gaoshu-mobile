@@ -1,3 +1,5 @@
+import { safeLocalStorage, safeSessionStorage } from './safeStorage.js'
+
 // 本机状态：登录态、Key、练习单。只在这里碰 localStorage。
 
 const USER_KEY = "gs_user";
@@ -36,7 +38,7 @@ const mem = new Map();
 function read(key, fallback) {
   if (mem.has(key)) return mem.get(key);
   try {
-    const v = localStorage.getItem(key);
+    const v = safeLocalStorage.getItem(key);
     return v ? JSON.parse(v) : fallback;
   } catch (e) {
     return fallback;
@@ -47,8 +49,8 @@ function write(key, value) {
   if (value === null || value === undefined) mem.delete(key);
   else mem.set(key, value);
   try {
-    if (value === null || value === undefined) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify(value));
+    if (value === null || value === undefined) safeLocalStorage.removeItem(key);
+    else safeLocalStorage.setItem(key, JSON.stringify(value));
   } catch (e) {
     /* 落不了盘也还在内存里，本会话继续可用 */
   }
@@ -127,12 +129,12 @@ function notifyAdmin() {
 
 // 管理员口令只在本次会话有效：存在 sessionStorage，关掉窗口/标签就要重新输。
 // 老版本曾把它写进 localStorage，这里顺手清掉，避免旧口令一直生效。
-try { localStorage.removeItem(ADMIN_KEY); } catch (e) { /* 忽略 */ }
+safeLocalStorage.removeItem(ADMIN_KEY);
 
 function readSession(key, fallback) {
   if (mem.has(key)) return mem.get(key);
   try {
-    const v = sessionStorage.getItem(key);
+    const v = safeSessionStorage.getItem(key);
     return v ? JSON.parse(v) : fallback;
   } catch (e) {
     return fallback;
@@ -150,16 +152,16 @@ const CUR_PATH_KEY = "gs_cur_path";
 export function trackPath(pathname) {
   const current = String(pathname || "");
   if (!current) return;
-  const previous = sessionStorage.getItem(CUR_PATH_KEY) || "";
+  const previous = safeSessionStorage.getItem(CUR_PATH_KEY) || "";
   if (previous && previous !== current) {
-    sessionStorage.setItem(PREV_PATH_KEY, previous);
+    safeSessionStorage.setItem(PREV_PATH_KEY, previous);
   }
-  sessionStorage.setItem(CUR_PATH_KEY, current);
+  safeSessionStorage.setItem(CUR_PATH_KEY, current);
 }
 
 /** 取上一个站内页面；跳过 exclude 前缀（比如退出教师入口时不该再回 /teacher）。 */
 export function prevPath(fallback = "/", exclude = []) {
-  const prev = sessionStorage.getItem(PREV_PATH_KEY) || "";
+  const prev = safeSessionStorage.getItem(PREV_PATH_KEY) || "";
   const skip = Array.isArray(exclude) ? exclude : [exclude];
   if (!prev || skip.some((prefix) => prefix && prev.startsWith(prefix))) return fallback;
   return prev;
@@ -170,8 +172,8 @@ function writeSession(key, value) {
   if (empty) mem.delete(key);
   else mem.set(key, value);
   try {
-    if (empty) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, JSON.stringify(value));
+    if (empty) safeSessionStorage.removeItem(key);
+    else safeSessionStorage.setItem(key, JSON.stringify(value));
   } catch (e) {
     /* 落不了盘也还在内存里，本会话继续可用 */
   }
@@ -192,7 +194,7 @@ export const clearAdminToken = () => { writeSession(ADMIN_KEY, ""); notifyAdmin(
 
 // 旧版本曾单独持久化云端管理员口令。管理员身份现在统一由本次会话的
 // 管理员口令决定，清掉旧值以免未重新解锁就恢复管理员入口。
-try { localStorage.removeItem(CLOUD_ADMIN_SECRET_KEY); } catch (e) { /* 忽略 */ }
+safeLocalStorage.removeItem(CLOUD_ADMIN_SECRET_KEY);
 
 // 云端教师账号与其他管理员功能共用同一把管理员口令。
 export const getCloudAdminSecret = () => getAdminToken();
@@ -305,7 +307,7 @@ function randomDeviceUuid() {
 function persistSyncDeviceUuid(value) {
   mem.set(SYNC_DEVICE_KEY, value);
   try {
-    localStorage.setItem(SYNC_DEVICE_KEY, JSON.stringify(value));
+    safeLocalStorage.setItem(SYNC_DEVICE_KEY, JSON.stringify(value));
     return true;
   } catch (e) {
     return false;
@@ -337,8 +339,8 @@ export function clearAllLocal() {
     VIEW_ROLE_KEY,
   ].forEach((k) => {
     mem.delete(k);
-    try { localStorage.removeItem(k); } catch (e) { /* 忽略 */ }
-    try { sessionStorage.removeItem(k); } catch (e) { /* 忽略 */ }
+    safeLocalStorage.removeItem(k);
+    safeSessionStorage.removeItem(k);
   });
 }
 
@@ -351,7 +353,7 @@ const QBANK_PROMPTED_LIMIT = 50;
 function readRawLocal(key) {
   if (mem.has(key)) return String(mem.get(key) ?? "");
   try {
-    return String(localStorage.getItem(key) ?? "");
+    return String(safeLocalStorage.getItem(key) ?? "");
   } catch (e) {
     return "";
   }
@@ -434,12 +436,12 @@ export function setQbankLastUpdateAt(value) {
   const text = String(value || "").trim();
   if (!text) {
     mem.delete(QBANK_LAST_UPDATE_KEY);
-    try { localStorage.removeItem(QBANK_LAST_UPDATE_KEY); } catch (e) { /* 忽略 */ }
+    safeLocalStorage.removeItem(QBANK_LAST_UPDATE_KEY);
     return;
   }
   mem.set(QBANK_LAST_UPDATE_KEY, text);
   try {
-    localStorage.setItem(QBANK_LAST_UPDATE_KEY, JSON.stringify(text));
+    safeLocalStorage.setItem(QBANK_LAST_UPDATE_KEY, JSON.stringify(text));
   } catch (e) {
     /* 隐私模式下保留在当前会话 */
   }

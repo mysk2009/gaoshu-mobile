@@ -1,3 +1,5 @@
+import { safeLocalStorage } from "./safeStorage";
+
 const STORAGE_KEY = "gs_sound";
 const LEVEL_STORAGE_KEY = "gs_sound_level";
 const SOUND_EVENT = "gs-sound-change";
@@ -19,7 +21,7 @@ const lastPlayed = new WeakMap();
 
 function readStoredState() {
   try {
-    memoryOn = localStorage.getItem(STORAGE_KEY) !== "off";
+    memoryOn = safeLocalStorage.getItem(STORAGE_KEY) !== "off";
   } catch {
     // 隐私模式或存储受限时沿用当前内存状态。
   }
@@ -28,7 +30,7 @@ function readStoredState() {
 
 function readStoredLevel() {
   try {
-    const value = localStorage.getItem(LEVEL_STORAGE_KEY);
+    const value = safeLocalStorage.getItem(LEVEL_STORAGE_KEY);
     if (value === "low" || value === "normal") memoryLevel = value;
   } catch {
     // 隐私模式或存储受限时沿用当前内存状态。
@@ -75,7 +77,7 @@ export function setOn(value) {
   const wasOn = memoryOn;
   memoryOn = next;
   try {
-    localStorage.setItem(STORAGE_KEY, next ? "on" : "off");
+    safeLocalStorage.setItem(STORAGE_KEY, next ? "on" : "off");
   } catch {
     // 内存开关仍然生效。
   }
@@ -88,7 +90,7 @@ export function setLevel(value) {
   const next = value === "low" ? "low" : "normal";
   memoryLevel = next;
   try {
-    localStorage.setItem(LEVEL_STORAGE_KEY, next);
+    safeLocalStorage.setItem(LEVEL_STORAGE_KEY, next);
   } catch {
     // 内存音量档仍然生效。
   }

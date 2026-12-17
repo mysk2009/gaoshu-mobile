@@ -176,6 +176,7 @@ export default function Workbench() {
   const [submitNote, setSubmitNote] = useState("");
   const [topics, setTopics] = useState(null);
   const [error, setError] = useState("");
+  const [reloadTick, setReloadTick] = useState(0);
   const [myBankCount, setMyBankCount] = useState(0);
   const [adminActive, setAdminActive] = useState(() => Boolean(getAdminToken()));
   const [qbankChecking, setQbankChecking] = useState(false);
@@ -187,11 +188,14 @@ export default function Workbench() {
 
   useEffect(() => {
     let alive = true;
+    setError("");
     api.topics()
       .then((data) => { if (alive) setTopics(data); })
-      .catch((err) => { if (alive) setError(err.message || "题库统计读取失败"); });
+      .catch((err) => {
+        if (alive) setError(api.friendlyErrorMessage(err, "题库暂时没能载入，请点「重新载入」再试。"));
+      });
     return () => { alive = false; };
-  }, []);
+  }, [reloadTick]);
 
   useEffect(() => {
     let alive = true;
@@ -378,7 +382,18 @@ export default function Workbench() {
         </div>
       </section>
 
-      {error && <div className="wb-inline-alert" role="alert">{error}</div>}
+      {error && (
+        <div className="wb-inline-alert" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => setReloadTick((value) => value + 1)}
+          >
+            重新载入
+          </button>
+        </div>
+      )}
 
       {accountRole === ROLE.STUDENT && (
         <div className="wb-account-role-note" role="status">

@@ -88,8 +88,10 @@ export default function Bank() {
   useEffect(() => () => window.clearTimeout(qTimer.current), []);
 
   useEffect(() => {
-    api.topics().then(setTopics).catch((e) => setErr(e.message));
-  }, []);
+    api.topics()
+      .then(setTopics)
+      .catch((e) => setErr(api.friendlyErrorMessage(e)));
+  }, [reloadTick]);
 
   useEffect(() => {
     // 登录用户变化时先清掉旧列表，避免短暂显示上一位用户的 my_status / 折叠结果。
@@ -108,7 +110,7 @@ export default function Bank() {
       setErr("");
       return next;
     } catch (e) {
-      if (id === seq.current) setErr(e.message);
+      if (id === seq.current) setErr(api.friendlyErrorMessage(e));
       return null;
     } finally {
       if (id === seq.current) setLoading(false);

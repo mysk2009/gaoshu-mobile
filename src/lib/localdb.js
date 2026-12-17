@@ -1,7 +1,269 @@
 const DB_NAME = 'gaoshu'
+const RECOVERY_DB_NAME = 'gaoshu-recovery-v1'
 const DB_VERSION = 1
+const REQUIRED_STORES = ['questions', 'attempts', 'mastery', 'meta']
 
 let dbPromise
+let memoryDb
+
+function storageError(message, name = 'UnknownError') {
+  if (typeof DOMException === 'function') return new DOMException(message, name)
+  const error = new Error(message)
+  error.name = name
+  return error
+}
+
+function cloneValue(value) {
+  if (value === undefined) return undefined
+  if (typeof structuredClone === 'function') return structuredClone(value)
+  return JSON.parse(JSON.stringify(value))
+}
+
+class MemoryNameList {
+  constructor(names = []) {
+    this._names = new Set(names)
+  }
+
+  contains(name) {
+    return this._names.has(name)
+  }
+
+  [Symbol.iterator]() {
+    return this._names[Symbol.iterator]()
+  }
+}
+
+class MemoryRequest {
+  constructor() {
+    this.result = undefined
+    this.error = null
+    this.onsuccess = null
+    this.onerror = null
+  }
+
+  succeed(result) {
+    this.result = result
+    queueMicrotask(() => this.onsuccess?.({ target: this }))
+  }
+
+  fail(error) {
+    this.error = error
+    queueMicrotask(() => this.onerror?.({ target: this }))
+  }
+}
+
+class MemoryTransaction {
+  constructor(db, storeNames, mode) {
+    this.db = db
+    this.mode = mode
+    this.error = null
+    this.oncomplete = null
+    this.onerror = null
+    this.onabort = null
+    this.finished = false
+    this.commitTimer = 0
+    const requested = Array.isArray(storeNames) ? storeNames : [storeNames]
+    for (const name of requested) {
+      if (!db._stores.has(name)) {
+        throw storageError(
+          `One of the specified object stores was not found: ${name}`,
+          'NotFoundError',
+        )
+      }
+    }
+    this.storeNames = requested
+    this.touch()
+  }
+
+  objectStore(name) {
+    if (this.finished) {
+      throw storageError('The transaction has finished.', 'TransactionInactiveError')
+    }
+    if (!this.storeNames.includes(name)) {
+      throw storageError(
+        `The object store ${name} is not included in the transaction.`,
+        'NotFoundError',
+      )
+    }
+    return new MemoryObjectStore(this, this.db._stores.get(name))
+  }
+
+  touch() {
+    if (this.finished || this._aborting) return
+    clearTimeout(this.commitTimer)
+    this.commitTimer = setTimeout(() => this._finish(), 0)
+  }
+
+  _finish() {
+    if (this.finished) return
+    this.finished = true
+    clearTimeout(this.commitTimer)
+    this.oncomplete?.({ target: this })
+  }
+
+  _fail(error) {
+    if (this.finished || this._aborting) return
+    this._aborting = true
+    this.error = error
+    clearTimeout(this.commitTimer)
+    setTimeout(() => {
+      if (this.finished) return
+      this.finished = true
+      this.onerror?.({ target: this })
+      this.onabort?.({ target: this })
+    }, 0)
+  }
+
+  abort() {
+    this._fail(storageError('The transaction was aborted.', 'AbortError'))
+  }
+}
+
+class MemoryObjectStore {
+  constructor(transaction, state) {
+    this.transaction = transaction
+    this.name = state.name
+    this.keyPath = state.keyPath
+    this.autoIncrement = state.autoIncrement
+    this._state = state
+  }
+
+  _request(work, writes = false) {
+    if (this.transaction.finished || this.transaction._aborting) {
+      throw storageError('The transaction has finished.', 'TransactionInactiveError')
+    }
+    if (writes && this.transaction.mode !== 'readwrite') {
+      throw storageError('The transaction is read-only.', 'ReadOnlyError')
+    }
+    this.transaction.touch()
+    const request = new MemoryRequest()
+    queueMicrotask(() => {
+      try {
+        request.succeed(cloneValue(work()))
+      } catch (error) {
+        request.fail(error)
+        this.transaction._fail(error)
+      }
+    })
+    return request
+  }
+
+  _keyFor(value, explicitKey) {
+    if (this.keyPath) return value?.[this.keyPath]
+    return explicitKey
+  }
+
+  add(value, explicitKey) {
+    return this._request(() => {
+      const stored = cloneValue(value)
+      let key = this._keyFor(stored, explicitKey)
+      if (key === undefined && this.autoIncrement) {
+        this._state.nextKey += 1
+        key = this._state.nextKey
+        if (this.keyPath) stored[this.keyPath] = key
+      }
+      if (key === undefined || this._state.records.has(key)) {
+        throw storageError('A record with the same key already exists.', 'ConstraintError')
+      }
+      this._state.records.set(key, stored)
+      return key
+    }, true)
+  }
+
+  put(value, explicitKey) {
+    return this._request(() => {
+      const stored = cloneValue(value)
+      let key = this._keyFor(stored, explicitKey)
+      if (key === undefined && this.autoIncrement) {
+        this._state.nextKey += 1
+        key = this._state.nextKey
+        if (this.keyPath) stored[this.keyPath] = key
+      }
+      if (key === undefined) throw storageError('The record has no key.', 'DataError')
+      this._state.records.set(key, stored)
+      return key
+    }, true)
+  }
+
+  get(key) {
+    return this._request(() => this._state.records.get(key))
+  }
+
+  getAll() {
+    return this._request(() => [...this._state.records.values()])
+  }
+
+  getAllKeys() {
+    return this._request(() => [...this._state.records.keys()])
+  }
+
+  count() {
+    return this._request(() => this._state.records.size)
+  }
+
+  delete(key) {
+    return this._request(() => {
+      this._state.records.delete(key)
+    }, true)
+  }
+
+  clear() {
+    return this._request(() => {
+      this._state.records.clear()
+    }, true)
+  }
+}
+
+class MemoryDatabase {
+  constructor() {
+    this.name = DB_NAME
+    this.version = DB_VERSION
+    this._closed = false
+    this._stores = new Map([
+      ['questions', {
+        name: 'questions',
+        keyPath: 'id',
+        autoIncrement: false,
+        nextKey: 0,
+        records: new Map(),
+      }],
+      ['attempts', {
+        name: 'attempts',
+        keyPath: 'id',
+        autoIncrement: true,
+        nextKey: 0,
+        records: new Map(),
+      }],
+      ['mastery', {
+        name: 'mastery',
+        keyPath: 'kp',
+        autoIncrement: false,
+        nextKey: 0,
+        records: new Map(),
+      }],
+      ['meta', {
+        name: 'meta',
+        keyPath: 'key',
+        autoIncrement: false,
+        nextKey: 0,
+        records: new Map(),
+      }],
+    ])
+    this.objectStoreNames = new MemoryNameList(this._stores.keys())
+    this.onversionchange = null
+  }
+
+  transaction(storeNames, mode = 'readonly') {
+    if (this._closed) {
+      throw storageError('The database connection is closing.', 'InvalidStateError')
+    }
+    return new MemoryTransaction(this, storeNames, mode)
+  }
+
+  close() {
+    this._closed = true
+  }
+}
 
 function requestAsPromise(request) {
   return new Promise((resolve, reject) => {
@@ -19,7 +281,205 @@ function transactionAsPromise(transaction) {
   })
 }
 
+function ensureSchema(db, transaction) {
+  let questionsStore
+  if (!db.objectStoreNames.contains('questions')) {
+    questionsStore = db.createObjectStore('questions', { keyPath: 'id' })
+  } else {
+    questionsStore = transaction.objectStore('questions')
+  }
+  if (!questionsStore.indexNames.contains('chapter')) {
+    questionsStore.createIndex('chapter', 'chapter', { unique: false })
+  }
+  if (!questionsStore.indexNames.contains('level')) {
+    questionsStore.createIndex('level', 'level', { unique: false })
+  }
+  if (!questionsStore.indexNames.contains('type')) {
+    questionsStore.createIndex('type', 'type', { unique: false })
+  }
+
+  let attemptsStore
+  if (!db.objectStoreNames.contains('attempts')) {
+    attemptsStore = db.createObjectStore('attempts', {
+      keyPath: 'id',
+      autoIncrement: true,
+    })
+  } else {
+    attemptsStore = transaction.objectStore('attempts')
+  }
+  if (!attemptsStore.indexNames.contains('questionId')) {
+    attemptsStore.createIndex('questionId', 'questionId', { unique: false })
+  }
+  if (!db.objectStoreNames.contains('mastery')) {
+    db.createObjectStore('mastery', { keyPath: 'kp' })
+  }
+  if (!db.objectStoreNames.contains('meta')) {
+    db.createObjectStore('meta', { keyPath: 'key' })
+  }
+}
+
+function isHealthyDatabase(db) {
+  if (!REQUIRED_STORES.every((name) => db.objectStoreNames.contains(name))) return false
+  try {
+    const transaction = db.transaction(['questions', 'attempts'], 'readonly')
+    const questions = transaction.objectStore('questions')
+    const attempts = transaction.objectStore('attempts')
+    return (
+      ['chapter', 'level', 'type'].every((name) => questions.indexNames.contains(name)) &&
+      attempts.indexNames.contains('questionId')
+    )
+  } catch {
+    return false
+  }
+}
+
+function openNamedDatabase(name) {
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let request
+    const rejectOnce = (error) => {
+      if (settled) return
+      settled = true
+      reject(error)
+    }
+    try {
+      if (!globalThis.indexedDB?.open) {
+        rejectOnce(storageError('IndexedDB is not available.', 'InvalidStateError'))
+        return
+      }
+      request = indexedDB.open(name, DB_VERSION)
+    } catch (error) {
+      rejectOnce(error)
+      return
+    }
+
+    request.onupgradeneeded = () => {
+      ensureSchema(request.result, request.transaction)
+    }
+    request.onsuccess = () => {
+      const db = request.result
+      if (settled || !isHealthyDatabase(db)) {
+        db.close()
+        rejectOnce(storageError('The local question database is incomplete.', 'UnknownError'))
+        return
+      }
+      settled = true
+      db.onversionchange = () => {
+        db.close()
+        if (dbPromise) dbPromise = undefined
+      }
+      resolve(db)
+    }
+    request.onerror = () => {
+      rejectOnce(request.error || storageError('Unable to open local storage.'))
+    }
+    request.onblocked = () => {
+      rejectOnce(storageError('The local database upgrade is blocked.', 'InvalidStateError'))
+    }
+  })
+}
+
+async function openAvailableDatabase() {
+  for (const name of [DB_NAME, RECOVERY_DB_NAME]) {
+    try {
+      return await openNamedDatabase(name)
+    } catch (error) {
+      console.warn(`[storage] ${name} unavailable; trying recovery backend`, error)
+    }
+  }
+  if (!memoryDb) memoryDb = new MemoryDatabase()
+  console.warn('[storage] using in-memory question database for this session')
+  return memoryDb
+}
+
+async function readStoreRows(db, storeName) {
+  if (!db || db instanceof MemoryDatabase) return []
+  try {
+    const transaction = db.transaction(storeName, 'readonly')
+    const rows = await requestAsPromise(transaction.objectStore(storeName).getAll())
+    await transactionAsPromise(transaction)
+    return rows
+  } catch {
+    return []
+  }
+}
+
+export async function installMemoryLibrary(questions, seedVersion, sourceDb = null) {
+  if (!Array.isArray(questions)) {
+    throw new TypeError('installMemoryLibrary requires an array')
+  }
+  const next = new MemoryDatabase()
+  const questionRecords = next._stores.get('questions').records
+  for (const question of questions) {
+    const id = question?.id
+    if (id !== null && id !== undefined && id !== '') {
+      questionRecords.set(id, cloneValue(question))
+    }
+  }
+
+  if (sourceDb instanceof MemoryDatabase) {
+    for (const name of ['attempts', 'mastery', 'meta']) {
+      next._stores.get(name).records = new Map(
+        [...sourceDb._stores.get(name).records].map(([key, value]) => [
+          key,
+          cloneValue(value),
+        ]),
+      )
+    }
+  } else {
+    const [attempts, mastery, metaRows] = await Promise.all([
+      readStoreRows(sourceDb, 'attempts'),
+      readStoreRows(sourceDb, 'mastery'),
+      readStoreRows(sourceDb, 'meta'),
+    ])
+    const copiedAttempts = next._stores.get('attempts')
+    let nextAttemptKey = 0
+    for (const attempt of attempts) {
+      const key = attempt?.id
+      if (key === undefined) continue
+      copiedAttempts.records.set(key, cloneValue(attempt))
+      if (Number.isFinite(Number(key))) {
+        nextAttemptKey = Math.max(nextAttemptKey, Number(key))
+      }
+    }
+    copiedAttempts.nextKey = nextAttemptKey
+    const copiedMastery = next._stores.get('mastery')
+    for (const record of mastery) {
+      if (record?.kp !== undefined) copiedMastery.records.set(record.kp, cloneValue(record))
+    }
+    const copiedMeta = next._stores.get('meta')
+    for (const row of metaRows) {
+      if (row?.key) copiedMeta.records.set(row.key, cloneValue(row))
+    }
+  }
+
+  const meta = next._stores.get('meta').records
+  const now = new Date().toISOString()
+  const putMeta = (key, value) => meta.set(key, { key, value })
+  putMeta('seeded', 1)
+  putMeta('questionCount', questionRecords.size)
+  putMeta('seedMergedAt', now)
+  if (!meta.has('seededAt')) putMeta('seededAt', now)
+  if (seedVersion && typeof seedVersion === 'object') putMeta('seedVersion', seedVersion)
+
+  memoryDb = next
+  dbPromise = Promise.resolve(next)
+  if (sourceDb && sourceDb !== next) {
+    try {
+      sourceDb.close()
+    } catch {
+      // A native connection can finish closing after its aborted transaction.
+    }
+  }
+  return next
+}
+
 export function openDb() {
+  if (!dbPromise) dbPromise = openAvailableDatabase()
+  return dbPromise
+}
+
+function legacyOpenDb() {
   if (dbPromise) return dbPromise
 
   dbPromise = new Promise((resolve, reject) => {
@@ -198,9 +658,29 @@ export async function mergeSeedQuestions(list, seedVersion) {
     } catch {
       // The transaction may already have aborted after a duplicate id.
     }
-    throw new Error(
-      `seed merge failed and was rolled back: ${error?.message || 'unknown database error'}`,
+    const mergedById = new Map(
+      existingQuestions.map((question) => [String(question.id), question]),
     )
+    for (const question of uniqueQuestions) {
+      const id = String(question.id)
+      const existing = mergedById.get(id)
+      mergedById.set(id, {
+        ...(existing || {}),
+        ...question,
+        has_image: Array.isArray(question.images) && question.images.length > 0,
+      })
+    }
+    await installMemoryLibrary([...mergedById.values()], seedVersion, db)
+    console.warn('[storage] database writes failed; continuing from memory', error)
+    return {
+      beforeCount,
+      afterCount: mergedById.size,
+      added: missing.length,
+      refreshed: refreshes.length,
+      preservedRemote,
+      localOnly: beforeCount - preservedRemote,
+      recovered: 'memory',
+    }
   }
 }
 

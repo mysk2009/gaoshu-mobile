@@ -25,6 +25,7 @@ import {
   choiceOptions, isChoiceType, isCorrectChoice, isOptionSelected,
 } from "../lib/options";
 import { playForTarget } from "../lib/sound";
+import { safeLocalStorage } from "../lib/safeStorage";
 
 const MAX_PRACTICE_QUESTIONS = 60;
 const PRACTICE_LIMIT_NOTICE = "题数最多 60 道，已自动改为 60 道";
@@ -64,7 +65,7 @@ const practiceSetId = (ids) => (Array.isArray(ids) ? ids.map(String).join("|") :
 
 const readPracticeClock = (key, questionId) => {
   try {
-    const saved = JSON.parse(localStorage.getItem(PRACTICE_CLOCK_KEY) || "null");
+    const saved = JSON.parse(safeLocalStorage.getItem(PRACTICE_CLOCK_KEY) || "null");
     if (!saved || saved.key !== key) return { practiceMs: 0, questionMs: 0 };
     return {
       practiceMs: Math.max(0, Number(saved.activeMs) || 0),
@@ -91,7 +92,7 @@ const livePracticeClock = (clock, now = Date.now()) => {
 const persistPracticeClock = (clock, snapshot) => {
   if (!clock.practiceKey) return;
   try {
-    localStorage.setItem(PRACTICE_CLOCK_KEY, JSON.stringify({
+    safeLocalStorage.setItem(PRACTICE_CLOCK_KEY, JSON.stringify({
       key: clock.practiceKey,
       activeMs: Math.round(snapshot.practiceMs),
       questionId: clock.questionId,
@@ -1365,7 +1366,7 @@ function Question({ id }) {
     } else {
       setPractice({ ...active, index: i, done: true });
       try {
-        localStorage.setItem("gs_practice_last_duration", String(elapsedSec));
+        safeLocalStorage.setItem("gs_practice_last_duration", String(elapsedSec));
       } catch (e) { /* 忽略 */ }
       nav("/practice/__done");
     }
@@ -1830,7 +1831,7 @@ function Done() {
   const llm = getLlm();
   let spentSec = 0;
   try {
-    spentSec = Number(localStorage.getItem("gs_practice_last_duration") || 0) || 0;
+    spentSec = Number(safeLocalStorage.getItem("gs_practice_last_duration") || 0) || 0;
   } catch (e) { /* 忽略 */ }
   const perQuestion = ids.length > 0 ? Math.round(spentSec / ids.length) : 0;
 

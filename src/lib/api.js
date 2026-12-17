@@ -99,6 +99,21 @@ function headerValue(headers, name) {
   return entry ? String(entry[1] ?? "").trim() : "";
 }
 
+export function friendlyErrorMessage(
+  error,
+  fallback = "暂时没能载入题库，请点「重新载入」再试。",
+) {
+  const message = String(error?.message || "").trim();
+  if (
+    !message ||
+    !/[\u3400-\u9fff]/.test(message) ||
+    /(?:Internal error|QuotaExceededError|DOMException|SecurityError|NotFoundError|VersionError)/i.test(message)
+  ) {
+    return fallback;
+  }
+  return message;
+}
+
 function hasAdminCredentials(headers) {
   return Boolean(
     headerValue(headers, "X-Admin-Token")
@@ -1017,7 +1032,7 @@ export async function submitQbankRecords({
       class_code: personal ? "" : classCode,
       device_uuid: deviceUuid,
       nickname,
-      app_version: "1.10",
+      app_version: "1.0",
       student_no: studentNo,
       real_name: realName,
       attempts: chunks[index],

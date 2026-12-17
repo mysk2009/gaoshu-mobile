@@ -4,6 +4,7 @@ import {
   getAttempts,
   getMeta,
   getQuestions,
+  installMemoryLibrary,
   mergeSeedQuestions,
   openDb,
   putQuestions,
@@ -190,18 +191,20 @@ function bytesToHex(buffer) {
 }
 
 async function fetchSeedQuestions(seedVersion) {
-  const cacheKey = encodeURIComponent(
-    seedVersion.sha256 || `${seedVersion.version}-${seedVersion.count}`,
-  );
+  const cacheKey = seedVersion
+    ? encodeURIComponent(
+        seedVersion.sha256 || `${seedVersion.version}-${seedVersion.count}`,
+      )
+    : "";
   const response = await fetch(
-    `${import.meta.env.BASE_URL}seed-questions.json?v=${cacheKey}`,
+    `${import.meta.env.BASE_URL}seed-questions.json${cacheKey ? `?v=${cacheKey}` : ""}`,
     { cache: "no-store" },
   );
   if (!response.ok) {
     throw new Error(`seed-questions.json HTTP ${response.status}`);
   }
 
-  if (seedVersion.sha256 && globalThis.crypto?.subtle) {
+  if (seedVersion?.sha256 && globalThis.crypto?.subtle) {
     const digest = await globalThis.crypto.subtle.digest(
       "SHA-256",
       await response.clone().arrayBuffer(),
@@ -212,7 +215,7 @@ async function fetchSeedQuestions(seedVersion) {
   }
 
   const seed = await response.json();
-  if (!Array.isArray(seed) || seed.length !== seedVersion.count) {
+  if (!Array.isArray(seed) || !seed.length || (seedVersion && seed.length !== seedVersion.count)) {
     throw new Error("seed-questions.json count mismatch");
   }
   const ids = new Set(seed.map((item) => String(item?.id ?? "")).filter(Boolean));
@@ -226,21 +229,37 @@ async function fetchSeedQuestions(seedVersion) {
   return questions;
 }
 
-async function syncSeedLibrary() {
-  const seedVersion = await remoteSeedVersion();
-  if (!seedVersion) return null;
-
+async function syncSeedLibrary(seedVersion) {
   const [storedVersion, storedCount] = await Promise.all([
     getMeta(SEED_VERSION_KEY),
     countQuestions(),
   ]);
-  if (storedCount > 0 && sameSeedVersion(storedVersion, seedVersion)) {
-    return { ...seedVersion, unchanged: true, count: storedCount };
+  if (storedCount > 0) {
+    if (!seedVersion) return { unchanged: true, count: storedCount };
+    if (sameSeedVersion(storedVersion, seedVersion)) {
+      const stored = await getQuestions();
+      if (stored.length === storedCount && stored.every((question) => question?.id && question?.stem)) {
+        return { ...seedVersion, unchanged: true, count: storedCount };
+      }
+    }
   }
 
-  const questions = await fetchSeedQuestions(seedVersion);
-  const result = await mergeSeedQuestions(questions, seedVersion);
-  console.info("[seed] merged", result, seedVersion);
+  let questions
+  try {
+    questions = await fetchSeedQuestions(seedVersion);
+  } catch (error) {
+    if (storedCount > 0) {
+      console.warn("[seed] update unavailable; keeping the working local library", error);
+      return { unchanged: true, stale: true, count: storedCount };
+    }
+    throw error;
+  }
+  const metadata = seedVersion || {
+    version: `recovered-${questions.length}`,
+    count: questions.length,
+  };
+  const result = await mergeSeedQuestions(questions, metadata);
+  console.info("[seed] merged", result, metadata);
   return result;
 }
 
@@ -248,11 +267,27 @@ async function ensureLibrary() {
   if (!libraryPromise) {
     libraryPromise = (async () => {
       try {
-        return await syncSeedLibrary();
+        const seedVersion = await remoteSeedVersion();
+        return await syncSeedLibrary(seedVersion);
       } catch (error) {
         libraryPromise = undefined;
-        console.warn("[seed] sync skipped; local data kept", error);
-        return null;
+        console.warn("[storage] local database recovery needed", error);
+        try {
+          const seedVersion = await remoteSeedVersion();
+          const questions = await fetchSeedQuestions(seedVersion);
+          const metadata = seedVersion || {
+            version: `recovered-${questions.length}`,
+            count: questions.length,
+          };
+          return await installMemoryLibrary(questions, metadata);
+        } catch (fallbackError) {
+          const unavailable = new Error(
+            "题库暂时没能载入。请检查网络后点「重新载入」，不用清除浏览器数据。",
+          );
+          unavailable.code = "library_unavailable";
+          unavailable.cause = fallbackError;
+          throw unavailable;
+        }
       }
     })();
   }
@@ -262,7 +297,15 @@ async function ensureLibrary() {
 async function allQuestions() {
   await ensureLibrary();
   const rows = await getQuestions();
-  return rows.map(normalizeQuestion);
+  const questions = rows.map(normalizeQuestion);
+  if (!questions.length) {
+    const unavailable = new Error(
+      "题库暂时没能载入。请点「重新载入」，不用清除浏览器数据。",
+    );
+    unavailable.code = "library_unavailable";
+    throw unavailable;
+  }
+  return questions;
 }
 
 async function getStoredArray(key) {
